@@ -1,0 +1,192 @@
+/* Landing page only. */
+
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: min(calc(100dvh - 57px), 860px); /* on a tall screen the next part starts sooner, instead of leaving a bare mat */
+  overflow: hidden;
+  background-position: 47px 31px;
+}
+
+/* The printed ruler along the top edge: a tick every 24px, a number on every heavy line. */
+.hero-ruler {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 32px;
+  overflow: hidden;
+  border-bottom: 1px solid rgb(255 255 255 / 0.45);
+  background-color: var(--color-mat);
+  background-image: linear-gradient(90deg, rgb(255 255 255 / 0.6) 1px, transparent 1px);
+  background-size: 24px 8px;
+  background-position: 47px 24px;
+  background-repeat: repeat-x;
+  color: var(--color-mat-text);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-ruler span {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+}
+
+.hero-angles {
+  position: absolute;
+  inset: 32px 0 0;
+  width: 100%;
+  height: calc(100% - 32px);
+  pointer-events: none;
+}
+
+.hero-headline {
+  font-size: clamp(42px, min(6.6vw, 11.5vh), 96px);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+  font-stretch: 118%;
+  font-weight: 600;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 24px;
+}
+
+@media (min-width: 640px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .tiles {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 28px;
+  }
+}
+
+.tile {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+  color: #fff;
+  text-align: left;
+  text-decoration: none;
+}
+
+.tile-name {
+  display: block;
+  margin-top: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.tile:hover .tile-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.tile-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-mat-text);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.tile svg {
+  max-width: 168px;
+}
+
+/* This tool cannot take the file that lies on the mat. */
+.tile-off {
+  pointer-events: none;
+}
+
+.tile-off svg {
+  opacity: 0.35;
+}
+
+.tile .paper {
+  filter: drop-shadow(0 1px 0.6px rgb(6 26 20 / 0.3)) drop-shadow(0 4px 5px rgb(6 26 20 / 0.22));
+}
+
+.tile [class^="t-"] {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 300ms var(--ease-out);
+}
+
+.tile .t-compress {
+  transform-origin: 0% 100%;
+  transform: scale(0.7);
+}
+
+.t-rotate {
+  transform: rotate(90deg) scale(0.92);
+}
+
+.tile:is(:hover, :focus-visible) .t-merge-back {
+  transform: translate(9px, 2px) rotate(7deg);
+}
+
+.tile:is(:hover, :focus-visible) .t-split-top {
+  transform: translateY(-5px);
+}
+
+.tile:is(:hover, :focus-visible) .t-split-bottom {
+  transform: translateY(5px);
+}
+
+.tile:is(:hover, :focus-visible) .t-split-knife {
+  transform: translateX(-44px);
+}
+
+.tile:is(:hover, :focus-visible) .t-compress {
+  transform: scale(0.48);
+}
+
+.tile:is(:hover, :focus-visible) .t-rotate {
+  transform: rotate(0deg) scale(1);
+}
+
+.t-sign {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.tile:is(:hover, :focus-visible) .t-sign {
+  animation: write 700ms var(--ease-out);
+}
+
+@keyframes write {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.tile:is(:hover, :focus-visible) .t-stamp {
+  animation: press 260ms var(--ease-out);
+}
+
+@keyframes press {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+.tile:is(:hover, :focus-visible) .t-photo-out {
+  transform: translate(8px, 6px) rotate(3deg);
+}
+
+.tile:is(:hover, :focus-visible) .t-photo-in {
+  transform: translateY(-6px);
+}

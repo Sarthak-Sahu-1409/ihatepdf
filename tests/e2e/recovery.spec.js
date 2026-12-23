@@ -1,0 +1,216 @@
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { unzipSync } from 'fflate';
+import { expect, test } from '@playwright/test';
+import { choose, download, makePdf, openPdf, pause, pdfFile, watchErrors } from './helpers.js';
+
+const mainButton = (page) => page.locator('.tool-action .btn-main');
+const active = (page) => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : document.activeElement.innerText || document.activeElement.type || document.activeElement.tagName));
+
+async function mergeTwo(page) {
+  await page.goto('/merge');
+  await choose(page, [pdfFile('a.pdf', await makePdf({ pages: 2 })), pdfFile('b.pdf', await makePdf({ pages: 1 }))]);
+  await expect(mainButton(page)).toHaveText(/^Merge 2.PDFs$/);
+}
+
+test.describe('a second press right after the first', () => {
+  for (const gap of [20, 90, 180, 300, 420]) {
+    test(`${gap} ms later does not cancel or clear anything`, async ({ page }) => {
+      await mergeTwo(page);
+      const box = await mainButton(page).boundingBox();
+      const [x, y] = [box.x + box.width * 0.8, box.y + box.height * 0.6];
+      await page.evaluate(() => {
+        window.presses = [];
+        window.addEventListener('click', (e) => window.presses.push(e.timeStamp), true);
+      });
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(gap);
+      await page.mouse.click(x, y);
+      const [first, second] = await page.evaluate(() => window.presses);
+      test.skip(second - first > 690, `the computer was too busy: the presses came ${Math.round(second - first)} ms apart`);
+      await expect(page.getByRole('heading', { name: /PDFs merged/ })).toBeVisible();
+      await page.waitForTimeout(400);
+      await expect(page.getByRole('heading', { name: /PDFs merged/ })).toBeVisible();
+    });
+  }
+});
+
+test('Back from the next tool finds the finished PDF again, and one more leads to the first tool', async ({ page }) => {
+  const errors = watchErrors(page);
+  await mergeTwo(page);
+  await mainButton(page).click();
+  await page.getByRole('button', { name: 'Take pages out of it' }).click();
+  await expect(page.getByText(/^0 of 3 picked$/)).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL('/merge');
+  await expect(page.getByRole('heading', { name: 'Your finished PDF' })).toBeFocused();
+  const { name, bytes } = await download(page);
+  expect(name).toBe('a-merged.pdf');
+  expect((await openPdf(bytes)).getPageCount()).toBe(3);
+
+  // It can go to another tool from here as well.
+  await page.getByRole('button', { name: 'Turn its pages' }).click();
+  await expect(page.getByText('a-merged.pdf')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Your finished PDF' })).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL('/merge');
+  await expect(page.getByText('Drop PDFs here')).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Your finished PDF' })).toBeVisible();
+  await pause(page);
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByText('Drop PDFs here')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('after a reload the lost result leaves no dead step in the history', async ({ page }) => {
+  await page.goto('/');
+  await mergeTwo(page);
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: /PDFs merged/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Drop PDFs here')).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+});
+
+test('the keyboard never loses its place', async ({ page }) => {
+  await page.goto('/split');
+  await page.locator('main input[type=file]').focus();
+  await choose(page, pdfFile('five.pdf', await makePdf({ pages: 5 })));
+  await expect(page.getByText(/^0 of 5 picked$/)).toBeVisible();
+  expect(await active(page)).not.toBe('nothing');
+
+  await page.getByRole('button', { name: 'All', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'None' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'None' })).toBeFocused();
+  await page.getByRole('button', { name: 'All', exact: true }).press('Enter');
+
+  await mainButton(page).press('Enter');
+  await expect(page.getByRole('heading', { name: /pages taken out/ })).toBeFocused();
+  await pause(page);
+  await page.getByRole('button', { name: 'Make changes' }).press('Enter');
+  await expect(mainButton(page)).toBeFocused();
+  await mainButton(page).press('Enter');
+  await expect(page.getByRole('heading', { name: /pages taken out/ })).toBeFocused();
+  await pause(page);
+  await page.getByRole('button', { name: 'Split another' }).press('Enter');
+  await expect(page.locator('main input[type=file]')).toBeFocused();
+});
+
+test('Cancel stops the job and gives the focus back to the main button', async ({ page }) => {
+  await page.goto('/pdf-to-jpg');
+  await choose(page, pdfFile('long.pdf', await makePdf({ pages: 60 })));
+  await mainButton(page).press('Enter');
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await pause(page);
+  await page.getByRole('button', { name: 'Cancel' }).press('Enter');
+  await expect(mainButton(page)).toBeFocused();
+});
+
+test('of several PDFs dropped on a tool that takes one, the first is opened and the page says so', async ({ page }) => {
+  await page.goto('/split');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const files = [
+    { name: 'notes.txt', type: 'text/plain', data: 'aGk=' },
+    { name: 'one.pdf', type: 'application/pdf', data: (await makePdf({ pages: 2 })).toString('base64') },
+    { name: 'two.pdf', type: 'application/pdf', data: (await makePdf({ pages: 4 })).toString('base64') },
+  ];
+  const dropped = await page.evaluateHandle((list) => {
+    const data = new DataTransfer();
+    for (const f of list) data.items.add(new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
+    return data;
+  }, files);
+  await page.getByText('Drop a PDF here').dispatchEvent('drop', { dataTransfer: dropped });
+  await expect(page.getByText('one.pdf')).toBeVisible();
+  await expect(page.getByText('Only this one was opened.', { exact: false })).toBeVisible();
+});
+
+test('names Windows cannot unpack are cleaned up inside the ZIP', async ({ page }) => {
+  await page.goto('/split');
+  await choose(page, pdfFile('AC:DC tour?.pdf', await makePdf({ pages: 3 })));
+  await page.getByText('Every page on its own').click();
+  await mainButton(page).click();
+  const { bytes } = await download(page);
+  expect(Object.keys(unzipSync(bytes)).join()).not.toMatch(/[<>:"/\\|?*]/);
+});
+
+test('split says what a form loses', async ({ page }) => {
+  const doc = await PDFDocument.create();
+  const field = doc.getForm().createTextField('name');
+  field.setText('Zelda Quartz');
+  field.addToPage(doc.addPage([420, 595]), { x: 40, y: 500, width: 200, height: 30 });
+  doc.addPage([420, 595]);
+  await page.goto('/split');
+  await choose(page, pdfFile('form.pdf', Buffer.from(await doc.save())));
+  await expect(page.getByText('What was typed stays', { exact: false })).toBeVisible();
+  await page.getByText('Cut into parts').click();
+  await expect(page.getByText('Put a comma between parts: 1, 2 makes two PDFs.')).toBeVisible();
+});
+
+test('thirty files are read quickly and all stay readable', async ({ page }) => {
+  let workers = 0;
+  page.on('worker', (w) => w.url().includes('pdf.worker') && workers++);
+  const bytes = await makePdf({ pages: 1 });
+  await page.goto('/merge');
+  await choose(page, Array.from({ length: 30 }, (_, i) => pdfFile(`file-${i + 1}.pdf`, bytes)));
+  await expect(mainButton(page)).toHaveText(/^Merge 30.PDFs$/, { timeout: 12_000 });
+  expect(workers).toBeLessThanOrEqual(2);
+  await page.getByRole('button', { name: 'Remove file-1.pdf' }).click(); // closing one must not stop the others
+  await expect(mainButton(page)).toHaveText(/^Merge 29.PDFs$/);
+  await expect(page.locator('.stack .sheet canvas, .stack .sheet img').first()).toBeVisible();
+  await choose(page, pdfFile('late.pdf', bytes));
+  await expect(mainButton(page)).toHaveText(/^Merge 30.PDFs$/);
+});
+
+test('Back closes the large view of a JPG and keeps the result', async ({ page }) => {
+  await page.goto('/pdf-to-jpg');
+  await choose(page, pdfFile('three.pdf', await makePdf({ pages: 3 })));
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: /^3.JPGs made$/ })).toBeVisible();
+  const open = page.locator('main ul button:has(img)').first();
+  for (const close of [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.getByRole('button', { name: 'Close' }).click()]) {
+    await open.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await close();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByRole('heading', { name: /^3.JPGs made$/ })).toBeVisible();
+    await expect(open).toBeFocused();
+  }
+  await page.goBack();
+  await expect(mainButton(page)).toHaveText(/^Make 3.JPGs$/);
+});
+
+test('a page cannot be turned while the turned pages are being saved', async ({ page }) => {
+  await page.goto('/rotate');
+  await choose(page, pdfFile('two.pdf', await makePdf({ pages: 2 })));
+  await page.getByRole('button', { name: 'Turn page 1 right' }).click();
+  await expect(page.getByText('Page 1 is turned 90 degrees')).toBeAttached();
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: /^1.page turned$/ })).toBeVisible();
+});
+
+test('the note about edges that run off looks at every page, not only the one on the mat', async ({ page }) => {
+  const doc = await PDFDocument.create();
+  doc.addPage([595, 842]);
+  doc.addPage([200, 200]);
+  await page.goto('/watermark');
+  await choose(page, pdfFile('mixed.pdf', Buffer.from(await doc.save())));
+  await expect(page.getByText('The edges run off page 2.', { exact: false })).toBeVisible();
+  await page.getByText('Odd', { exact: true }).click();
+  await expect(page.getByText('The edges run off page 2.', { exact: false })).toBeHidden();
+  await page.getByLabel('What it says').fill('\u200b\u2060');
+  await expect(mainButton(page)).toHaveText('Type the text to stamp');
+});
+
+test('on the home page a tool that cannot take the file says so and is no link', async ({ page }) => {
+  await page.goto('/');
+  await choose(page, pdfFile('letter.pdf', await makePdf({ pages: 1 })));
+  await expect(page.getByText('Takes pictures, not PDFs')).toBeVisible();
+  await expect(page.getByRole('link', { name: /JPG to PDF/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Take it off the mat' }).press('Enter');
+  await expect(page.locator('main input[type=file]')).toBeFocused();
+});

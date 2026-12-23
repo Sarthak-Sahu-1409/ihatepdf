@@ -1,0 +1,193 @@
+/* The files on the mat. Phones: a list, top to bottom. Wider: stacks side by side, read left to right. */
+.stacks {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stack {
+  position: relative;
+  display: grid;
+  grid-template: "number pile text grip" auto "number pile tools tools" 1fr / 28px 84px minmax(0, 1fr) 44px;
+  column-gap: 8px;
+}
+
+.stack[data-dragging="true"] {
+  z-index: 10;
+}
+
+.stack-number {
+  grid-area: number;
+  font-size: 22px;
+  font-stretch: 116%;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 28px;
+}
+
+.stack-grip {
+  grid-area: grip;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  margin-top: -8px;
+  color: var(--color-mat-text);
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.stack-grip:hover {
+  color: #fff;
+}
+
+.stack[data-dragging="true"] :is(.stack-grip, .stack-pile) {
+  cursor: grabbing;
+}
+
+/* Two more edges behind the first page, so a file with several pages looks like several pages. */
+.stack-pile {
+  grid-area: pile;
+  position: relative;
+  align-self: start;
+  display: block;
+  width: 100%;
+  padding: 0 8px 8px 0;
+  text-align: left;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.stack-pile .sheet {
+  max-height: 200px;
+  overflow: hidden;
+}
+
+.stack-under {
+  position: absolute;
+  inset: 0 8px 8px 0;
+  background: #f1f3f1;
+  border-radius: 1px;
+  box-shadow: var(--shadow-sheet);
+}
+
+.stack-text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.stack-tools {
+  grid-area: tools;
+  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: -12px;
+}
+
+.stack-tools .btn:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--color-mat-deep);
+}
+
+.stack-tools .btn[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+/* "Earlier" is up in the list and left in the row. */
+.stack-arrow {
+  rotate: 90deg;
+}
+
+.stack-ghost {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .stacks {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 32px;
+  }
+
+  .stack {
+    grid-template: "number grip" 44px "pile pile" 1fr "text text" auto "tools tools" auto / 1fr 44px;
+    align-items: center;
+  }
+
+  .stack-grip {
+    margin: 0 -6px 0 0;
+  }
+
+  .stack-pile {
+    align-self: end;
+  }
+
+  .stack-pile .sheet {
+    max-height: 320px;
+  }
+
+  .stack-text {
+    margin-top: 12px;
+  }
+
+  .stack-tools {
+    margin-left: -13px;
+  }
+
+  .stack-arrow {
+    rotate: none;
+  }
+
+  /* The password form needs more room than a stack. */
+  .stack-asking {
+    grid-column: span 2;
+    grid-template: "number" 44px "text" auto / minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .stack-ghost {
+    display: grid;
+    grid-template-rows: 44px 1fr;
+  }
+}
+
+.stack-asking > .sheet {
+  margin: 0;
+}
+
+@media (max-width: 639.98px) {
+  .stack-asking {
+    display: block;
+  }
+
+  .stack-asking > .sheet {
+    max-width: none;
+    margin-top: 8px;
+  }
+}
+
+/* Stays in reach while a long file scrolls under it. */
+.mat-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 -16px 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.4);
+  background: var(--color-mat);
+}
+
+@media (min-width: 900px) {
+  .mat-bar {
+    /* The mat's own padding would leave a gap for pages to show through above a stuck bar. */
+    top: -40px;
+    margin: 0 -40px 16px;
+    padding: 16px 40px;
+  }
+}

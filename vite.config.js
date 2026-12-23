@@ -1,61 +1,68 @@
+import { createReadStream, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/**
+ * pdf.js needs these at run time: character maps for Chinese, Japanese and Korean text, stand-ins for fonts a PDF
+ * does not include, and decoders for JPEG 2000 scans. Without them such pages come out blank.
+ * Served from /pdfjs/ in development and copied into the build.
+ */
+function pdfjsAssets() {
+  const root = fileURLToPath(new URL('./node_modules/pdfjs-dist/', import.meta.url));
+  const folders = ['cmaps', 'standard_fonts', 'wasm'];
+  return {
+    name: 'pdfjs-assets',
+    configureServer(server) {
+      server.middlewares.use('/pdfjs/', (req, res, next) => {
+        const path = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^[\\/]+/, '');
+        const file = join(root, path);
+        if (!folders.includes(path.split(/[\\/]/)[0]) || !existsSync(file)) return next();
+        if (file.endsWith('.wasm')) res.setHeader('Content-Type', 'application/wasm');
+        createReadStream(file).pipe(res);
+      });
+    },
+    generateBundle() {
+      for (const folder of folders) {
+        for (const name of readdirSync(join(root, folder))) {
+          this.emitFile({ type: 'asset', fileName: `pdfjs/${folder}/${name}`, source: readFileSync(join(root, folder, name)) });
+        }
+      }
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
+    tailwindcss(),
+    pdfjsAssets(),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
-
-      // Include all asset types emitted by Vite — including .mjs (pdfjs worker)
+      // 'prompt': a new version waits until the person agrees, so a deploy never reloads the page mid-task.
+      registerType: 'prompt',
+      injectRegister: false, // registered in src/components/UpdatePrompt.jsx
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff,woff2}'],
-
-        // Allow the precache manifest to be large (pdfjs is ~3 MB)
+        // Everything any tool may need, because the landing page tells people to switch their Wi-Fi off and try.
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,wasm}', 'pdfjs/{standard_fonts,cmaps}/*'],
+        globIgnores: ['pdfjs/wasm/*.js', '**/LICENSE*'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-
-        runtimeCaching: [
-          {
-            // Cache the jsdelivr CDN emoji images used on the Landing page.
-            // After the first online visit they will work fully offline.
-            urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'cdn-emoji-cache',
-              expiration: {
-                maxEntries: 30,
-                maxAgeSeconds: 60 * 60 * 24 * 90, // 90 days
-              },
-              // status 0 = opaque response (cross-origin image without CORS)
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
-
-        // Skip waiting so updates activate immediately
-        skipWaiting: true,
-        clientsClaim: true,
       },
-
       manifest: {
-        name: 'IHatePDF — Privacy PDF Tools',
+        name: 'IHatePDF',
         short_name: 'IHatePDF',
-        description:
-          'Merge, split, compress, convert, sign and watermark PDFs — 100% in your browser, no uploads, works offline.',
+        description: 'Merge, split, compress, rotate, sign, watermark and convert PDFs on your own device. Nothing is uploaded.',
         start_url: '/',
         display: 'standalone',
-        background_color: '#f8fafc',
-        theme_color: '#6366f1',
-        orientation: 'portrait-primary',
+        background_color: '#eceeeb',
+        theme_color: '#1f5a4b',
         icons: [
-          {
-            src: '/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
-          },
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
         ],
       },
     }),
@@ -65,20 +72,14 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'pdf-lib': ['pdf-lib'],
           pdfjs: ['pdfjs-dist'],
           vendor: ['react', 'react-dom', 'react-router-dom'],
         },
       },
     },
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 1200,
   },
 
-  worker: {
-    format: 'es',
-  },
-
-  optimizeDeps: {
-    exclude: ['@jsquash/jpeg'],
-  },
+  worker: { format: 'es' },
+  optimizeDeps: { exclude: ['@jsquash/jpeg'] },
 });

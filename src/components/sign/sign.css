@@ -1,0 +1,257 @@
+/* Sign page only. Phones: page, tools, pager and strip under each other. Wide screens: strip on the left. */
+
+.sign {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 24px of mat around the sheet in total, so half a 44px corner handle always fits on the screen. */
+.sign-area {
+  container-type: inline-size;
+  margin: 0 8px 12px;
+}
+
+.sign-sheet {
+  width: min(100cqw, max(280px, 100svh - 260px) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  margin-inline: auto;
+}
+
+.sign-controls {
+  display: grid;
+  gap: 12px;
+}
+
+.sign-tools {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.sign-tools .btn {
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+
+.sign-tools .btn-icon {
+  padding: 0;
+}
+
+.sign-tools .btn:disabled,
+.sign-pager .btn:disabled {
+  border-color: rgb(255 255 255 / 0.25);
+  color: var(--color-mat-text);
+}
+
+.sign-strip {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 6px 16px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  list-style: none;
+}
+
+.sign-strip li {
+  flex: none;
+  width: 52px;
+}
+
+.sign-strip button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* ── A signature on the page ─────────────────────────────── */
+.placed {
+  position: absolute;
+}
+
+.placed[data-selected] {
+  z-index: 1;
+  outline: 2px solid var(--color-mat);
+  outline-offset: 2px;
+}
+
+.placed img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* What you grab: the signature, or 44px when it is smaller than that. */
+.placed-grab {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50% -50%;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.placed-grab:not(:disabled) {
+  cursor: grab;
+}
+
+.placed-grab:active {
+  cursor: grabbing;
+}
+
+.placed:not([data-selected]):hover {
+  outline: 1px dashed var(--color-mat);
+  outline-offset: 2px;
+}
+
+/* Around the corner. Next to a small signature, such as initials, it moves aside: a finger could not get hold of the signature itself. */
+.placed-corner {
+  position: absolute;
+  top: calc(100% - 22px);
+  left: max(100% - 22px, 50% + 22px);
+  width: 44px;
+  height: 44px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.placed-corner::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border: 2px solid #fff;
+  background: var(--color-mat);
+  outline: 1px solid var(--color-mat);
+}
+
+/* The pad swallows touches, so it must never fill the screen: on a phone held sideways there would be no way to scroll past it. */
+.sign-pad {
+  width: 100%;
+  max-width: min(560px, max(240px, (100svh - 200px) * 2));
+  margin-inline: auto;
+}
+
+/* ── Ink colours ─────────────────────────────────────────── */
+.ink-choice {
+  display: flex;
+  margin: 0 0 0 -8px;
+  padding: 0;
+  border: 0;
+}
+
+.ink-choice label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+.ink-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ink-choice span {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.ink-choice input:checked + span {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+.ink-choice input:focus-visible + span {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 6px;
+}
+
+@media (min-width: 900px) {
+  .sign {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .sign-main {
+    grid-area: 1 / 2;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .sign-area {
+    container-type: size;
+    flex: 1;
+    min-height: 0;
+    margin: 32px 32px 24px;
+    display: grid;
+    place-items: center;
+  }
+
+  .sign-sheet {
+    width: min(100cqw, 100cqh * var(--ratio));
+  }
+
+  .sign-controls {
+    padding: 0 32px 24px;
+  }
+
+  @container (min-width: 800px) {
+    .sign-controls {
+      grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+      gap: 24px;
+    }
+
+    .sign-tools {
+      grid-column: 3;
+      grid-row: 1;
+      justify-content: flex-start;
+    }
+
+    .sign-pager {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+
+  .sign-strip {
+    grid-area: 1 / 1;
+    flex-direction: column;
+    gap: 16px;
+    width: 121px; /* 72px sheets on the mat's 24px grid, plus the edge */
+    margin: 0;
+    padding: 32px 24px 24px;
+    overflow: hidden auto;
+    border-right: 1px solid rgb(255 255 255 / 0.2);
+    background: var(--color-mat-deep);
+  }
+
+  .sign-strip li {
+    width: 72px;
+  }
+}
