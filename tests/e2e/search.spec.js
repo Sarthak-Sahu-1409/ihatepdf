@@ -93,10 +93,11 @@ for (const id of TOOLS) {
 }
 
 test.describe('before the app has loaded', () => {
+  let loaded;
   let wake;
   test.beforeEach(async ({ page }) => {
     // The page is there, but its script is still on the way.
-    const loaded = new Promise((done) => (wake = done));
+    loaded = new Promise((done) => (wake = done));
     await page.route(/\/assets\/index-[^/]*\.js$/, async (route) => {
       await loaded;
       await route.continue();
@@ -115,8 +116,12 @@ test.describe('before the app has loaded', () => {
   });
 
   test('files that are dropped are opened later, in the right place', async ({ page }) => {
+    // Not even the styles are there, and scripts inside the page wait for those.
+    await page.route(/\/assets\/[^/]*\.css$/, async (route) => {
+      await loaded;
+      await route.continue();
+    });
     await page.goto('/', { waitUntil: 'commit' });
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('main input[type="file"]')).toBeAttached();
     const files = [await makePdf({ pages: 1 }), await makePdf({ pages: 2 })].map((pdf) => pdf.toString('base64'));
     const dropped = await page.evaluateHandle((list) => {
