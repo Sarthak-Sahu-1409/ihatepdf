@@ -24,11 +24,17 @@ export async function choose(page, files) {
 /** The page ignores a press that follows another one in the same spot too fast for a person: the second half of a double click. */
 export const pause = (page) => page.waitForTimeout(750);
 
+/** The name a file was saved under. WebKit for Linux turns spaces into underscores, which Safari does not. */
+export function savedName(page, file) {
+  const isLinuxWebkit = process.platform === 'linux' && page.context().browser().browserType().name() === 'webkit';
+  return isLinuxWebkit ? file.suggestedFilename().replaceAll('_', ' ') : file.suggestedFilename();
+}
+
 /** Press the button and return what was downloaded: { name, bytes }. */
 export async function download(page, button = /^Download/) {
   await pause(page);
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.tool-action').getByRole('button', { name: button }).click()]);
-  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+  return { name: savedName(page, file), bytes: await readFile(await file.path()) };
 }
 
 export const openPdf = (bytes) => PDFDocument.load(bytes);

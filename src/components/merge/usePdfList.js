@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isPdf } from '../../lib/files';
 import { explain } from '../../lib/messages';
-import { extrasOf, openForViewing } from '../../lib/pdfjs';
+import { openForViewing } from '../../lib/pdfjs';
 
 const IDLE = { done: 0, total: 0 };
 
@@ -22,7 +22,7 @@ export function usePdfList() {
   const lastId = useRef(0);
   const jobs = useRef([]);
   const busy = useRef(false);
-  const mounted = useRef(false);
+  const left = useRef(false); // starts as false, because a file can be chosen before the effect below has run
   const docs = useRef(new Map()); // id → pdf.js document, or null until it has been read. No entry: the file was removed
 
   const closeDoc = (id) => {
@@ -31,10 +31,10 @@ export function usePdfList() {
   };
 
   useEffect(() => {
-    mounted.current = true;
+    left.current = false;
     const open = docs.current;
     return () => {
-      mounted.current = false;
+      left.current = true;
       for (const doc of open.values()) doc?.loadingTask.destroy();
     };
   }, []);
@@ -43,19 +43,18 @@ export function usePdfList() {
 
   const read = useCallback(
     async ({ id, file, password }) => {
-      const wanted = () => mounted.current && docs.current.has(id);
+      const wanted = () => !left.current && docs.current.has(id);
       if (!wanted()) return;
       if (password === undefined) patch(id, { status: 'reading' });
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const { doc, restricted } = await openForViewing(bytes, password);
-        const extras = await extrasOf(doc);
         if (!wanted()) {
           doc.loadingTask.destroy();
           return;
         }
         docs.current.set(id, doc);
-        patch(id, { status: restricted ? 'restricted' : 'ready', checking: false, error: null, read: () => bytes, doc, password, extras, pageCount: doc.numPages });
+        patch(id, { status: restricted ? 'restricted' : 'ready', checking: false, error: null, read: () => bytes, doc, password, pageCount: doc.numPages });
       } catch (error) {
         if (!wanted()) return;
         const wrong = error.code === 'PASSWORD_WRONG';

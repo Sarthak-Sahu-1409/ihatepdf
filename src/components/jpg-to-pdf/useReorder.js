@@ -117,7 +117,12 @@ export function useReorder({ ids, onMove, disabled }) {
       const far = Math.hypot(at.x - start.x, at.y - start.y);
       if (mustHold ? far > 10 : far > START) (mustHold ? end : lift)();
     };
-    const onUp = (ev) => ev.pointerId === id && end(true);
+    const onUp = (ev) => {
+      if (ev.pointerId !== id) return;
+      at = { x: ev.clientX, y: ev.clientY };
+      if (end.lifted) gap = gapAt(cells, at.x, at.y); // the last frame can be older than a quick drop
+      end(true);
+    };
     const onCancel = (ev) => ev.pointerId === id && end();
     const onKey = (ev) => ev.key === 'Escape' && end();
     const noMenu = (ev) => ev.preventDefault(); // a long press would open the browser's own menu

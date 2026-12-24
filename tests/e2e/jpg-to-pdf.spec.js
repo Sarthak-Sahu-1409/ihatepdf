@@ -24,7 +24,7 @@ function filled(width, height, color) {
 async function open(page, files) {
   await page.goto('/jpg-to-pdf');
   await choose(page, files);
-  await expect(sheets(page)).toHaveCount(files.length);
+  await expect(sheets(page)).toHaveCount(files.length, { timeout: 15_000 });
   await expect(makeButton(page)).toBeEnabled();
 }
 
@@ -62,7 +62,7 @@ async function draw(page) {
 }
 const [RED, BLUE, WHITE] = ['100', '001', '111'];
 
-test('the pages follow the order on the mat, by arrows and by dragging', async ({ page, isMobile, context }) => {
+test('the pages follow the order on the mat, by arrows and by dragging', async ({ page, isMobile, browserName, context }) => {
   const errors = watchErrors(page);
   await open(page, [plain('a.png', 150), plain('b.png', 200), plain('c.png', 250)]);
   await expect(makeButton(page)).toHaveText(/^Make a PDF from 3.images$/);
@@ -82,7 +82,7 @@ test('the pages follow the order on the mat, by arrows and by dragging', async (
   const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
   const end = { x: to.x + to.width * 0.8, y: to.y + to.height / 2 };
   const between = (i) => ({ x: start.x + ((end.x - start.x) * i) / 10, y: start.y + ((end.y - start.y) * i) / 10 });
-  if (isMobile) {
+  if (isMobile && browserName === 'chromium') {
     const cdp = await context.newCDPSession(page);
     const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     await touch('touchStart', start);
@@ -217,8 +217,8 @@ test('Back leads from the result to the pictures, in the order they were left', 
   await expect(page.getByText('Drop images here')).toBeVisible();
 });
 
-test('with many pictures on a phone the settings stay close, and a finger can still move a sheet', async ({ page, isMobile, context }) => {
-  test.skip(!isMobile, 'on a wide screen the settings are next to the mat');
+test('with many pictures on a phone the settings stay close, and a finger can still move a sheet', async ({ page, isMobile, browserName, context }) => {
+  test.skip(!isMobile || browserName !== 'chromium', 'phones only, and only Chromium lets a test use a finger');
   await open(page, Array.from({ length: 12 }, (_, i) => plain(`p${i + 1}.png`, 150 + i * 10)));
   const settings = await page.getByText('Page size', { exact: true }).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
   expect(settings).toBeLessThan(page.viewportSize().height * 1.3);

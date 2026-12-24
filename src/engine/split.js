@@ -1,4 +1,4 @@
-import { copyPages } from './copyPages.js';
+import { pageCopier } from './copyPages.js';
 import { AppError } from './errors.js';
 import { drawFieldValues } from './forms.js';
 import { checkPages, newPdf, openPdf, savePdf } from './open.js';
@@ -10,12 +10,13 @@ export async function split({ bytes, password, groups }, { progress = () => {} }
   const src = await openPdf(bytes, password);
   checkPages(src, groups.flat());
   await drawFieldValues(src);
+  const copyPages = pageCopier(src);
   progress(20);
 
   const parts = [];
   for (const pages of groups) {
     const out = await newPdf();
-    copyPages(src, out, pages);
+    copyPages(out, pages);
     parts.push(await savePdf(out, { compact: true }));
     progress(20 + (parts.length / groups.length) * 80);
   }

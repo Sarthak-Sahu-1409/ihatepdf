@@ -6,8 +6,8 @@ const seen = new WeakMap(); // button → { says, at }: since when it has been t
 
 /**
  * The buttons at the bottom of a tool change under the pointer: "Merge" becomes "Cancel", then "Merge others".
- * So a press must not count for what has only just appeared there: the second half of a double click,
- * or an impatient second press that arrives together with the result.
+ * So the second half of a double click does not count, and neither does a press on something that has only just
+ * appeared there: an impatient second press that arrives together with the result.
  */
 export function useSinglePress() {
   const area = useRef(null);
@@ -27,7 +27,8 @@ export function useSinglePress() {
       const press = { at: e.timeStamp, x: e.clientX, y: e.clientY, says: button.textContent };
       const samePlace = last && Math.hypot(press.x - last.x, press.y - last.y) < 40;
       const tooSoon = last && (press.at - last.at < 700 || press.at - (seen.get(button)?.at ?? 0) < 350);
-      if (samePlace && tooSoon && press.says !== last.says) {
+      // A slower browser may not have changed the words yet when the second half of a double click arrives.
+      if (samePlace && tooSoon && (press.says !== last.says || e.detail > 1)) {
         e.preventDefault();
         e.stopPropagation();
         return;

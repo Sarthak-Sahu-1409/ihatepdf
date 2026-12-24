@@ -47,8 +47,6 @@ export default function MergePDF() {
   const merging = readyItems.filter((item) => kept(item) > 0);
   const skipped = readyItems.filter((item) => kept(item) === 0);
   const total = merging.reduce((sum, item) => sum + kept(item), 0);
-  const withFields = merging.filter((item) => item.extras.fields);
-  const withBookmarks = merging.filter((item) => item.extras.bookmarks);
   const missing = whatIsMissing(items, merging);
   const counting = items.some((item) => item.status === 'waiting' || item.status === 'reading');
   const asking = items.filter((item) => item.status === 'password' || item.status === 'restricted').length;
@@ -194,12 +192,6 @@ export default function MergePDF() {
             <Notice kind="warn" title={`${names(skipped)} will be skipped`}>
               No pages are picked in {skipped.length === 1 ? 'it' : 'them'}. Open Pages to pick some.
             </Notice>
-          )}
-          {(withFields.length > 0 || withBookmarks.length > 0) && (
-            <div>
-              {withFields.length > 0 && <p className="field-hint m-0">Fillable fields in {names(withFields)} are not carried over. What was typed stays, but can no longer be edited.</p>}
-              {withBookmarks.length > 0 && <p className="field-hint m-0">Bookmarks in {names(withBookmarks)} are not carried over.</p>}
-            </div>
           )}
         </>
       }

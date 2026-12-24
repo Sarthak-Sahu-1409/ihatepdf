@@ -2,7 +2,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { PDFDocument, StandardFonts, degrees } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { expect, test } from '@playwright/test';
-import { choose, download, expectNoSidewaysScroll, makePdf, pdfFile, watchErrors } from './helpers.js';
+import { choose, download, expectNoSidewaysScroll, makePdf, pause, pdfFile, watchErrors } from './helpers.js';
 
 const SQUIGGLE = [[0.1, 0.4], [0.2, 0.08], [0.3, 0.4], [0.45, 0.15], [0.6, 0.35], [0.9, 0.2]]; // fractions of the pad's width
 const pad = (page) => page.getByRole('img', { name: /^Drawing pad/ });
@@ -30,7 +30,7 @@ async function drawSignature(page, points = SQUIGGLE) {
 async function placeFirst(page) {
   await main(page).click();
   await expect(placed(page)).toHaveCount(1);
-  await page.waitForTimeout(650);
+  await pause(page);
 }
 
 const middle = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
@@ -40,7 +40,9 @@ async function dragTo(page, across, down) {
   const sheet = await page.locator('.sign-sheet').boundingBox();
   await page.mouse.move(...middle(await placed(page).last().boundingBox()));
   await page.mouse.down();
-  await page.mouse.move(sheet.x + sheet.width * across, sheet.y + sheet.height * down, { steps: 5 });
+  // Firefox does not tell a test about a mouse that is let go outside the window.
+  const { width, height } = page.viewportSize();
+  await page.mouse.move(Math.min(sheet.x + sheet.width * across, width - 1), Math.min(sheet.y + sheet.height * down, height - 1), { steps: 5 });
   await page.mouse.up();
 }
 
@@ -58,7 +60,7 @@ const onScreen = (page) =>
 const inkInPicture = (page) =>
   placed(page).locator('img').first().evaluate(async (image) => {
     await image.decode();
-    const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
     const context = canvas.getContext('2d');
     context.drawImage(image, 0, 0);
     const { width, height } = canvas;
@@ -139,7 +141,7 @@ for (const [name, crop] of [['turned pages', null], ['turned pages that are also
       const ink = await inkInPicture(page);
       shown.push(ink.map((edge, k) => box[k % 2] + edge * (box[(k % 2) + 2] - box[k % 2])));
     }
-    await page.waitForTimeout(650);
+    await pause(page);
     const { name: fileName, bytes } = await save(page);
     expect(fileName).toBe('lease-signed.pdf');
 
@@ -243,7 +245,7 @@ test('signing works with the keyboard alone and stays on the page', async ({ pag
   const [large] = await onScreen(page);
   expect(Math.min(large[0], large[1])).toBeGreaterThan(-0.001);
   expect(Math.max(large[2], large[3])).toBeLessThan(1.001);
-  await page.waitForTimeout(650);
+  await pause(page);
   await main(page).focus();
   await page.keyboard.press('Enter');
   await expect(signedTitle(page)).toBeFocused();
@@ -305,7 +307,7 @@ test('Make changes keeps the work, another signature can be added, and the next 
   await expect(placed(page)).toHaveCount(1);
   await page.locator('.tool-body').getByRole('button', { name: 'Put it on page 1' }).click();
   await expect(placed(page)).toHaveCount(2);
-  await page.waitForTimeout(650);
+  await pause(page);
   await save(page);
   await expect(page.getByText(/^2.signatures on 1.page,/)).toBeVisible();
   await page.getByRole('button', { name: 'Sign another' }).click();
@@ -332,8 +334,8 @@ test('closing the tab asks first only while something would be lost', async ({ p
   await expect.poll(asks).toBe(true);
 });
 
-test('drawing and dragging with a finger do not scroll the page', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'phones only');
+test('drawing and dragging with a finger do not scroll the page', async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile || browserName !== 'chromium', 'phones only, and only Chromium lets a test use a finger');
   await openToSign(page, await makePdf({ pages: 1 }));
   const client = await page.context().newCDPSession(page);
   const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });

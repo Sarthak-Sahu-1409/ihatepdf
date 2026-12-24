@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFString } from '@cantoo/pdf-lib';
 import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { flag, jpeg, withSwappedProfile } from '../fixtures/images.js';
-import { choose, download, expectNoSidewaysScroll, makePdf, pause, pdfFile, watchErrors } from './helpers.js';
+import { choose, download, expectNoSidewaysScroll, makePdf, pause, pdfFile, savedName, watchErrors } from './helpers.js';
 
 /** What a JPG file says about itself. */
 function readJpg(bytes) {
@@ -20,7 +20,7 @@ const inkIn = (page, jpg) =>
   page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
-    const pen = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    const pen = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d');
     pen.drawImage(bitmap, 0, 0);
     const { data } = pen.getImageData(0, 0, bitmap.width, bitmap.height);
     let ink = 0;
@@ -94,7 +94,7 @@ test('several pages come as one ZIP, and each one can be saved on its own', asyn
   expect(sizes).toEqual([[875, 1239], [1239, 875], [1239, 875]]); // sideways pages come out sideways, as they are shown
 
   const [single] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download Zoë 2026-page-02.jpg' }).click()]);
-  expect(single.suggestedFilename()).toBe('Zoë 2026-page-02.jpg');
+  expect(savedName(page, single)).toBe('Zoë 2026-page-02.jpg');
   expect(Buffer.from(files['Zoë 2026-page-02.jpg']).equals(await readFile(await single.path()))).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -104,7 +104,7 @@ test('Chinese text without its font, and JPEG 2000 pictures, are not blank', asy
   const { context } = doc;
   const chinese = doc.addPage([300, 200]);
   const base = context.register(
-    context.obj({ Type: 'Font', Subtype: 'CIDFontType0', BaseFont: 'STSong-Light', CIDSystemInfo: { Registry: context.obj('Adobe'), Ordering: context.obj('GB1'), Supplement: 2 } }),
+    context.obj({ Type: 'Font', Subtype: 'CIDFontType0', BaseFont: 'STSong-Light', CIDSystemInfo: { Registry: PDFString.of('Adobe'), Ordering: PDFString.of('GB1'), Supplement: 2 } }),
   );
   const font = context.register(context.obj({ Type: 'Font', Subtype: 'Type0', BaseFont: 'STSong-Light', Encoding: 'UniGB-UCS2-H', DescendantFonts: [base] }));
   const fontName = chinese.node.newFontDictionary('Song', font);
@@ -177,7 +177,7 @@ test('a photo keeps its colours, whatever colour profile it carries', async ({ p
   for (const file of Object.values(files)) {
     const [blue, red] = await page.evaluate(async (base64) => {
       const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }));
-      const pen = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      const pen = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d');
       pen.drawImage(bitmap, 0, 0);
       return [0.25, 0.75].map((at) => [...pen.getImageData(bitmap.width * at, bitmap.height * at, 1, 1).data]);
     }, Buffer.from(file).toString('base64'));

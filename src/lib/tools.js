@@ -6,7 +6,7 @@ export const TOOLS = [
     facts: [
       'Drag files into order, or use the arrows',
       'Leave out any pages you do not need',
-      'Fillable fields and bookmarks are not carried over',
+      'Bookmarks and fillable fields come along',
     ],
   },
   {
@@ -15,7 +15,7 @@ export const TOOLS = [
       'Pick single pages, or type ranges such as 1-3, 8',
       'Keep them together in one PDF, or save one file for each',
       'Every page as its own file, packed in a ZIP',
-      'Fillable fields and bookmarks are not carried over',
+      'Bookmarks and fillable fields come along',
     ],
   },
   {

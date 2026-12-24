@@ -1,4 +1,4 @@
-import { copyPages } from './copyPages.js';
+import { pageCopier } from './copyPages.js';
 import { AppError, toAppError } from './errors.js';
 import { drawFieldValues } from './forms.js';
 import { checkPages, newPdf, openPdf, savePdf } from './open.js';
@@ -15,7 +15,7 @@ export async function merge({ files }, { progress = () => {} } = {}) {
       const src = await openPdf(bytes, password);
       checkPages(src, pages);
       await drawFieldValues(src);
-      copyPages(src, out, pages);
+      pageCopier(src)(out, pages);
     } catch (error) {
       throw toAppError(error, name);
     }

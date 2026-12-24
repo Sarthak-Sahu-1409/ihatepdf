@@ -28,6 +28,7 @@ function pdfjsAssets() {
     generateBundle() {
       for (const folder of folders) {
         for (const name of readdirSync(join(root, folder))) {
+          if (name.startsWith('quickjs')) continue; // runs scripts inside a PDF, which this app never does
           this.emitFile({ type: 'asset', fileName: `pdfjs/${folder}/${name}`, source: readFileSync(join(root, folder, name)) });
         }
       }
@@ -76,11 +77,13 @@ export default defineConfig({
   ],
 
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          pdfjs: ['pdfjs-dist'],
-          vendor: ['react', 'react-dom', 'react-router-dom'],
+        codeSplitting: {
+          groups: [
+            { name: 'pdfjs', test: /node_modules[\\/]pdfjs-dist/ },
+            { name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ },
+          ],
         },
       },
     },
@@ -88,6 +91,10 @@ export default defineConfig({
   },
 
   worker: { format: 'es' },
-  // Found only when a PDF is opened. Packaging it at that moment would leave the page waiting for a worker that never starts.
-  optimizeDeps: { exclude: ['@jsquash/jpeg', 'pdfjs-dist/build/pdf.worker.min.mjs'] },
+  // What only the workers use is found late, once a PDF is open. Packaging it at that moment reloads the page or leaves it
+  // waiting for a worker that never starts. So it is packaged when the server starts, or not at all.
+  optimizeDeps: {
+    include: ['@cantoo/pdf-lib', 'fflate'],
+    exclude: ['@jsquash/jpeg', 'pdfjs-dist/legacy/build/pdf.worker.min.mjs'],
+  },
 });

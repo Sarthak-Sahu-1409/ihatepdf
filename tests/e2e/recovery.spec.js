@@ -2,6 +2,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { expect, test } from '@playwright/test';
 import { choose, download, makePdf, openPdf, pause, pdfFile, watchErrors } from './helpers.js';
+import { flag, png } from '../fixtures/images.js';
 
 const mainButton = (page) => page.locator('.tool-action .btn-main');
 const active = (page) => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : document.activeElement.innerText || document.activeElement.type || document.activeElement.tagName));
@@ -50,6 +51,7 @@ test('Back from the next tool finds the finished PDF again, and one more leads t
 
   // It can go to another tool from here as well.
   await page.getByRole('button', { name: 'Turn its pages' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Rotate pages' })).toBeVisible();
   await expect(page.getByText('a-merged.pdf')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Your finished PDF' })).toBeVisible();
@@ -65,12 +67,28 @@ test('Back from the next tool finds the finished PDF again, and one more leads t
   expect(errors).toEqual([]);
 });
 
+test('a PDF sent to a tool that never got to open does not turn up in another one', async ({ page }) => {
+  await page.goto('/');
+  await choose(page, pdfFile('scan.pdf', await makePdf({ pages: 2 })));
+  await page.locator('.jobs a[href="/rotate"]').evaluate((link) => {
+    link.click();
+    setTimeout(() => window.history.back());
+  });
+  await pause(page);
+  await expect(page).toHaveURL('/');
+  await page.goBack();
+  await expect(page.locator('.jobs')).toHaveCount(0);
+  await page.locator('main a[href="/merge"]').click();
+  await expect(page.getByText('Drop PDFs here')).toBeVisible();
+});
+
 test('after a reload the lost result leaves no dead step in the history', async ({ page }) => {
   await page.goto('/');
   await mergeTwo(page);
   await mainButton(page).click();
   await expect(page.getByRole('heading', { name: /PDFs merged/ })).toBeVisible();
-  await page.reload();
+  // Not page.reload(), which adds a step to the history of Firefox.
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => void setTimeout(() => location.reload()))]);
   await expect(page.getByText('Drop PDFs here')).toBeVisible();
   await page.waitForTimeout(300);
   await page.goBack();
@@ -138,17 +156,23 @@ test('names Windows cannot unpack are cleaned up inside the ZIP', async ({ page 
   expect(Object.keys(unzipSync(bytes)).join()).not.toMatch(/[<>:"/\\|?*]/);
 });
 
-test('split says what a form loses', async ({ page }) => {
+test('split keeps what a form needs to be filled in', async ({ page }) => {
   const doc = await PDFDocument.create();
   const field = doc.getForm().createTextField('name');
   field.setText('Zelda Quartz');
   field.addToPage(doc.addPage([420, 595]), { x: 40, y: 500, width: 200, height: 30 });
   doc.addPage([420, 595]);
   await page.goto('/split');
+  await expect(page.getByText('Bookmarks and fillable fields come along')).toBeVisible();
   await choose(page, pdfFile('form.pdf', Buffer.from(await doc.save())));
-  await expect(page.getByText('What was typed stays', { exact: false })).toBeVisible();
   await page.getByText('Cut into parts').click();
   await expect(page.getByText('Put a comma between parts: 1, 2 makes two PDFs.')).toBeVisible();
+
+  await page.getByText('Take pages out', { exact: true }).click();
+  await page.getByLabel('Pages to take out').fill('1');
+  await page.locator('.tool-action .btn-main').click();
+  const { bytes } = await download(page);
+  expect((await openPdf(bytes)).getForm().getTextField('name').getText()).toBe('Zelda Quartz');
 });
 
 test('thirty files are read quickly and all stay readable', async ({ page }) => {
@@ -173,7 +197,7 @@ test('Back closes the large view of a JPG and keeps the result', async ({ page }
   await expect(page.getByRole('heading', { name: /^3.JPGs made$/ })).toBeVisible();
   const open = page.locator('main ul button:has(img)').first();
   for (const close of [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.getByRole('button', { name: 'Close' }).click()]) {
-    await open.click();
+    await open.press('Enter'); // Safari does not give the focus to a button that is clicked
     await expect(page.getByRole('dialog')).toBeVisible();
     await close();
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -244,3 +268,27 @@ test('when part of the app cannot be loaded, it says so instead of blaming the f
   await page.getByRole('button', { name: /^Save 1.turned page$/ }).click();
   await expect(page.getByRole('alert')).toContainText('Part of the app did not load');
 });
+
+// The page is on the screen a moment before React has finished with it. On a slow phone that moment is long enough to choose a file.
+for (const tool of ['merge', 'split', 'compress', 'rotate', 'sign', 'watermark', 'pdf-to-jpg', 'jpg-to-pdf']) {
+  test(`a file chosen the moment ${tool} appears is not lost`, async ({ page }) => {
+    const image = tool === 'jpg-to-pdf';
+    const bytes = image ? Buffer.from(png(flag(200, 100))) : await makePdf({ pages: 2 });
+    await page.addInitScript(
+      ({ base64, name, type }) => {
+        new MutationObserver((_, watcher) => {
+          const input = document.querySelector('main input[type="file"]');
+          if (!input) return;
+          watcher.disconnect();
+          const files = new DataTransfer();
+          files.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name, { type }));
+          input.files = files.files;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }).observe(document, { childList: true, subtree: true });
+      },
+      { base64: bytes.toString('base64'), name: image ? 'early.png' : 'early.pdf', type: image ? 'image/png' : 'application/pdf' },
+    );
+    await page.goto(`/${tool}`);
+    await expect(page.locator('.tool-stage img').first()).toBeVisible();
+  });
+}

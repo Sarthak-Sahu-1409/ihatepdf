@@ -561,10 +561,10 @@
     background: var(--color-paper);
   }
 
-  /* What takes the focus must not end up behind the pinned button. */
+  /* What takes the focus must not end up behind the pinned buttons. A result has two rows of them. */
   @media (max-width: 899px) {
     html:has(.tool-action) {
-      scroll-padding-bottom: 96px;
+      scroll-padding-bottom: 144px;
     }
   }
 
