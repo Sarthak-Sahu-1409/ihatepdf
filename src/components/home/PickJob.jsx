@@ -84,7 +84,7 @@ export function PickJob({ file, over, onFiles, children }) {
                     to={t.path}
                     className="job"
                     onClick={(e) => {
-                      if (!(e.ctrlKey || e.metaKey || e.shiftKey)) handOff([file]); // a new tab cannot receive it
+                      if (!(e.ctrlKey || e.metaKey || e.shiftKey)) handOff([file], t.path); // a new tab cannot receive it
                     }}
                   >
                     <span className="job-picture">

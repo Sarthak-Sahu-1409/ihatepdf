@@ -40,7 +40,9 @@ async function dragTo(page, across, down) {
   const sheet = await page.locator('.sign-sheet').boundingBox();
   await page.mouse.move(...middle(await placed(page).last().boundingBox()));
   await page.mouse.down();
-  await page.mouse.move(sheet.x + sheet.width * across, sheet.y + sheet.height * down, { steps: 5 });
+  // Firefox does not tell a test about a mouse that is let go outside the window.
+  const { width, height } = page.viewportSize();
+  await page.mouse.move(Math.min(sheet.x + sheet.width * across, width - 1), Math.min(sheet.y + sheet.height * down, height - 1), { steps: 5 });
   await page.mouse.up();
 }
 
@@ -58,7 +60,7 @@ const onScreen = (page) =>
 const inkInPicture = (page) =>
   placed(page).locator('img').first().evaluate(async (image) => {
     await image.decode();
-    const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
     const context = canvas.getContext('2d');
     context.drawImage(image, 0, 0);
     const { width, height } = canvas;
@@ -332,8 +334,8 @@ test('closing the tab asks first only while something would be lost', async ({ p
   await expect.poll(asks).toBe(true);
 });
 
-test('drawing and dragging with a finger do not scroll the page', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'phones only');
+test('drawing and dragging with a finger do not scroll the page', async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile || browserName !== 'chromium', 'phones only, and only Chromium lets a test use a finger');
   await openToSign(page, await makePdf({ pages: 1 }));
   const client = await page.context().newCDPSession(page);
   const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });

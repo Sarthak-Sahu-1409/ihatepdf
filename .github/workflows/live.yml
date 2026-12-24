@@ -22,14 +22,14 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.deployment.sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: The new version is the one that is online
@@ -42,8 +42,8 @@ jobs:
           done
           echo "::error::Online is '$online', not ${{ github.event.deployment.sha }}"
           exit 1
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test shell --project=desktop
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright test shell --project=desktop --project=firefox --project=safari
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

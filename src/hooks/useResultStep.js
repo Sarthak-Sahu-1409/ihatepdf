@@ -34,10 +34,19 @@ export function useResultStep({ onBack, onReset }) {
     }
   }, [state]);
 
-  const go = (then) => () => {
+  // Back can be faster than React, which then never gets to see the step.
+  useEffect(() => {
+    const onPop = () => {
+      if (!arrived.current) leave.current?.();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const go = (then) => {
     if (!arrived.current) return then();
     leave.current = then;
     navigate(-1);
   };
-  return { back: go(onBack), reset: go(onReset) };
+  return { back: () => go(onBack), reset: () => go(onReset) };
 }

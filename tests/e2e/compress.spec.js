@@ -59,7 +59,7 @@ const averageColour = (page, jpeg) =>
   page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
-    const pen = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    const pen = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d');
     pen.drawImage(bitmap, 0, 0);
     const { data } = pen.getImageData(0, 0, bitmap.width, bitmap.height);
     const sum = [0, 0, 0];

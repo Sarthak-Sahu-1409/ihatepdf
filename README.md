@@ -17,8 +17,8 @@
 
 | Tool | What it does |
 | --- | --- |
-| **Merge** | Puts several PDFs into one, in the order you want, without the pages you do not need |
-| **Split** | Takes pages out, cuts a file into parts, or saves every page on its own |
+| **Merge** | Puts several PDFs into one, in the order you want, without the pages you do not need. Bookmarks, links and fillable fields come along |
+| **Split** | Takes pages out, cuts a file into parts, or saves every page on its own. Each part keeps its own bookmarks and fields |
 | **Compress** | Shrinks the pictures inside a PDF at three levels. Text stays sharp |
 | **Rotate** | Turns single pages or all of them |
 | **Sign** | Adds a drawn, typed or photographed signature to any page |
@@ -51,8 +51,8 @@ What makes the difference:
 - **Compress shrinks up to four pictures at once**, each in its own worker. On devices with little memory it is one or two.
 - **The browser decodes the photos**, which is much faster than doing it in JavaScript. Photos with a colour profile keep their right colours.
 - **Large pictures take turns.** Those worked on together stay under 50 megapixels, and a larger one is handled alone.
-- **Pages are drawn when you scroll to them.** A PDF with 5,000 pages opens in under three seconds.
-- **The home page needs 120 KB of code**, compressed. The rest loads in the background and is kept for offline use.
+- **Pages are drawn when you scroll to them.** A PDF with 5,000 pages opens in about a second.
+- **The home page needs 130 KB of code**, compressed. The rest loads in the background and is kept for offline use.
 
 There is no size limit in the app, only the memory of your device.
 
@@ -61,11 +61,10 @@ There is no size limit in the app, only the memory of your device.
 - Edit the words inside a PDF
 - Turn scans into searchable text
 - Make certificate-based digital signatures, or keep one valid that is already there
-- Keep fillable fields and bookmarks when merging or splitting
 
 ## Run it yourself
 
-You need Node.js 22.12 or newer.
+You need Node.js 22.13 or newer.
 
 ```bash
 git clone https://github.com/Sarthak-Sahu-1409/ihatepdf.git
@@ -88,12 +87,13 @@ docker compose up --build
 | `npm run lint` | Checks the code |
 | `npm test` | Tests the PDF engine |
 | `npm run test:e2e` | Tests every tool in a real browser, on desktop and phone size. Build first |
+| `npm run test:e2e:all` | The same, and also in Firefox and WebKit, the engine of Safari |
 
-The browser tests use Edge. For Chrome, set `BROWSER_CHANNEL=chrome`.
+The browser tests use Edge. For Chrome, set `BROWSER_CHANNEL=chrome`. Firefox and WebKit need `npx playwright install firefox webkit` once.
 
 ## How it is built
 
-React 19, Vite 7 and Tailwind CSS 4. [pdf.js](https://github.com/mozilla/pdf.js) draws the pages, [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) changes them, and [jSquash](https://github.com/jamsinclair/jSquash) (MozJPEG) compresses the pictures.
+React 19, Vite 8 and Tailwind CSS 4. [pdf.js](https://github.com/mozilla/pdf.js) draws the pages, [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) changes them, and [jSquash](https://github.com/jamsinclair/jSquash) (MozJPEG) compresses the pictures.
 
 ```
 src/
@@ -108,9 +108,9 @@ docs/DESIGN.md  how the interface should look, read and behave
 
 ## From pull request to live site
 
-1. **Pull request.** GitHub Actions lints, tests the engine, builds, tests that build in a real browser and starts the Docker image. `check` is green only if all of it passed.
+1. **Pull request.** GitHub Actions lints, tests the engine, builds, tests that build in Chromium, Firefox and WebKit and starts the Docker image. `check` is green only if all of it passed.
 2. **Merge into `main`.** Vercel lints, tests the engine and builds again. If anything fails, the old version stays online.
-3. **Live.** GitHub Actions waits for the new version and uses the live site like a visitor. If something is wrong, it sends an email.
+3. **Live.** GitHub Actions waits for the new version and uses the live site like a visitor, in the same three browsers. If something is wrong, it sends an email.
 
 ## License
 

@@ -27,6 +27,30 @@ function schedule(run) {
   };
 }
 
+const AT_ONCE = 100; // further pages stay blank sheets until they come near, or a book would freeze the page
+
+/** Calls `arrived` once the element comes near the screen. One watcher serves all of them. */
+const arrivals = new WeakMap(); // element → what to call
+let watcher = null;
+function whenNear(element, arrived) {
+  watcher ??= new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        watcher.unobserve(target);
+        arrivals.get(target)?.();
+      }
+    },
+    { rootMargin: '400px' },
+  );
+  arrivals.set(element, arrived);
+  watcher.observe(element);
+  return () => {
+    watcher.unobserve(element);
+    arrivals.delete(element);
+  };
+}
+
 /** The picture of one PDF page. Fills the width of its parent and keeps the page's own proportions. `waiting` shows until it is there. */
 export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio, waiting }) {
   const box = useRef(null);
@@ -34,11 +58,7 @@ export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio, wai
   const [picture, setPicture] = useState(null); // { url, ratio } once drawn
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    const watcher = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: '400px' });
-    watcher.observe(box.current);
-    return () => watcher.disconnect();
-  }, []);
+  useEffect(() => whenNear(box.current, () => setNear(true)), []);
 
   useEffect(() => {
     if (!near || !doc) return undefined;
@@ -81,7 +101,19 @@ export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio, wai
  * `turn` rotates the sheet visually (degrees, any multiple of 90).
  */
 export function PageSheet({ doc, pageNumber, width = 160, selected, dimmed, turn = 0, onToggle, label, children }) {
+  const blank = useRef(null);
+  const [near, setNear] = useState(pageNumber <= AT_ONCE);
   const [ratio, setRatio] = useState(1 / 1.414);
+  useEffect(() => (near ? undefined : whenNear(blank.current, () => setNear(true))), [near]);
+  if (!near) {
+    return (
+      <div ref={blank} className="w-full">
+        <span className="sheet" data-dimmed={dimmed || undefined} style={{ aspectRatio: ratio }} />
+        <div className={`mt-2 grid place-items-center text-[13px] text-mat-text ${typeof children === 'object' ? 'min-h-11' : 'min-h-6'}`}>{pageNumber}</div>
+      </div>
+    );
+  }
+
   const sideways = Math.abs(turn / 90) % 2 === 1;
   const scale = Math.min(ratio, 1 / ratio); // on its side, a page has to fit where it lay upright
   const sheet = (

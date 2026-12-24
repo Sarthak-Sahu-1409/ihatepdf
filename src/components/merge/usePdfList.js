@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isPdf } from '../../lib/files';
 import { explain } from '../../lib/messages';
-import { extrasOf, openForViewing } from '../../lib/pdfjs';
+import { openForViewing } from '../../lib/pdfjs';
 
 const IDLE = { done: 0, total: 0 };
 
@@ -49,13 +49,12 @@ export function usePdfList() {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const { doc, restricted } = await openForViewing(bytes, password);
-        const extras = await extrasOf(doc);
         if (!wanted()) {
           doc.loadingTask.destroy();
           return;
         }
         docs.current.set(id, doc);
-        patch(id, { status: restricted ? 'restricted' : 'ready', checking: false, error: null, read: () => bytes, doc, password, extras, pageCount: doc.numPages });
+        patch(id, { status: restricted ? 'restricted' : 'ready', checking: false, error: null, read: () => bytes, doc, password, pageCount: doc.numPages });
       } catch (error) {
         if (!wanted()) return;
         const wrong = error.code === 'PASSWORD_WRONG';

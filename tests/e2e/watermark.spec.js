@@ -106,6 +106,8 @@ for (const { text, angle, size } of CASES) {
   test(`"${text}" at ${angle} degrees lands where the preview shows it, on turned and cropped pages`, async ({ page }) => {
     const errors = watchErrors(page);
     await open(page, pdfFile('blank.pdf', await blankPages(...PAGES)));
+    const canDraw = await page.evaluate(() => 'OffscreenCanvas' in window);
+    test.skip(!canDraw && /[^ -~]/.test(text), 'Safari can draw text in a worker since 16.4, but WebKit for Windows cannot');
     await page.getByLabel('What it says').fill(text);
     await slider(page, 'Strength').fill('100');
     await slider(page, 'Angle').fill(String(angle));
@@ -238,7 +240,7 @@ test('on a phone every slider can be used while the page stays in view', async (
   await expectNoSidewaysScroll(page);
   for (const name of ['Size', 'Strength', 'Angle']) {
     await slider(page, name).evaluate((element) => element.scrollIntoView({ block: 'end' }));
-    await page.mouse.wheel(0, 120); // out from under the pinned button
+    await page.evaluate(() => window.scrollBy(0, 120)); // out from under the pinned button
     await expect(page.getByRole('img', { name: 'Page 1' })).toBeInViewport({ ratio: 0.95 });
     const box = await slider(page, name).boundingBox();
     const before = await slider(page, name).inputValue();

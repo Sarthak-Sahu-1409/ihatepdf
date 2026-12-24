@@ -87,13 +87,13 @@ export default function JPGtoPDF() {
     setSaid(`${item.file.name} is now ${to + 1} of ${items.length}`);
   };
 
-  const reorder = useReorder({ ids: items.map((i) => i.id), onMove: move, disabled: working });
+  const { listRef, drag, grab, remember } = useReorder({ ids: items.map((i) => i.id), onMove: move, disabled: working });
 
   const removeAt = (index) => {
     const item = items[index];
     const neighbour = items[index + 1] ?? items[index - 1];
     focusNext.current = `[data-remove="${neighbour?.id ?? 'none'}"]`;
-    reorder.remember();
+    remember();
     images.remove(item);
     setSaid(`Removed ${item.file.name}. ${plural(items.length - 1, 'image')} left`);
   };
@@ -211,7 +211,7 @@ export default function JPGtoPDF() {
       <p className="sr-only" role="status">
         {said}
       </p>
-      <div ref={reorder.listRef}>
+      <div ref={listRef}>
         <SheetGrid label="Images, in page order" min={176}>
           {items.map((item, i) => (
             <ImageSheet
@@ -221,12 +221,12 @@ export default function JPGtoPDF() {
               count={items.length}
               page={page}
               margin={edge}
-              lifted={reorder.drag?.from === i}
-              drop={reorder.drag?.cell === i ? reorder.drag.side : null}
+              lifted={drag?.from === i}
+              drop={drag?.cell === i ? drag.side : null}
               disabled={working}
-              onGrab={reorder.grab}
+              onGrab={grab}
               onMove={(from, to, button) => {
-                reorder.remember();
+                remember();
                 move(from, to, button);
               }}
               onTurn={(by) => images.turn(item.id, by)}

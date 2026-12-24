@@ -20,11 +20,11 @@ export function PlacedSignature({ box, page, url, opacity, label, selected, take
     onFocused();
   }, [takeFocus, onFocused]);
 
-  const grab = (kind) => (e) => {
+  const grab = (e) => {
     if (e.button !== 0 || grip.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const sheet = root.current.parentElement.getBoundingClientRect();
-    grip.current = { kind, pointer: e.pointerId, x: (e.clientX - sheet.left) / sheet.width, y: (e.clientY - sheet.top) / sheet.height, moving: false, box };
+    grip.current = { kind: e.currentTarget.dataset.grip, pointer: e.pointerId, x: (e.clientX - sheet.left) / sheet.width, y: (e.clientY - sheet.top) / sheet.height, moving: false, box };
     onSelect();
   };
 
@@ -68,7 +68,7 @@ export function PlacedSignature({ box, page, url, opacity, label, selected, take
     e.preventDefault();
   };
 
-  const pointer = (kind) => ({ onPointerDown: grab(kind), onPointerMove: drag, onPointerUp: drop, onPointerCancel: drop, onLostPointerCapture: drop });
+  const pointer = { onPointerDown: grab, onPointerMove: drag, onPointerUp: drop, onPointerCancel: drop, onLostPointerCapture: drop };
 
   return (
     <div
@@ -82,15 +82,16 @@ export function PlacedSignature({ box, page, url, opacity, label, selected, take
         ref={button}
         type="button"
         className="placed-grab"
+        data-grip="move"
         aria-label={label}
         aria-pressed={selected}
         aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight + - Delete"
         onFocus={onSelect}
         onClick={onSelect}
         onKeyDown={onKeyDown}
-        {...pointer('move')}
+        {...pointer}
       />
-      {selected && <span aria-hidden="true" className="placed-corner" {...pointer('stretch')} />}
+      {selected && <span aria-hidden="true" className="placed-corner" data-grip="stretch" {...pointer} />}
     </div>
   );
 }

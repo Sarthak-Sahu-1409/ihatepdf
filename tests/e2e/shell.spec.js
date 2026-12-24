@@ -141,7 +141,7 @@ test('the Back button is on every page but the first, and stays in reach while t
   await expect(page).toHaveURL('/');
   await page.locator('main a[href="/split"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Split a PDF' })).toBeVisible();
-  await page.mouse.wheel(0, 400);
+  await page.evaluate(() => window.scrollBy(0, 400));
   await expect(back).toBeInViewport();
   await back.click();
   await expect(page).toHaveURL('/');
@@ -187,4 +187,30 @@ test('Back goes from a result to the work, and the work is still there', async (
   await expect(page.getByText('Drop a PDF here')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL('/');
+});
+
+// pdf.js uses the newest features of JavaScript and brings replacements for browsers that do not have them yet.
+test('a PDF also opens in a browser from two years ago', async ({ page }) => {
+  const forget = `
+    for (const [thing, names] of [
+      [Map.prototype, ['getOrInsert', 'getOrInsertComputed']],
+      [WeakMap.prototype, ['getOrInsert', 'getOrInsertComputed']],
+      [Uint8Array.prototype, ['toHex', 'toBase64']],
+      [Uint8Array, ['fromHex', 'fromBase64']],
+      [Promise, ['try']],
+      [Math, ['sumPrecise']],
+    ]) for (const name of names) delete thing[name];`;
+  await page.addInitScript(forget);
+  let old = false;
+  await page.route(/\/pdfWorker-[^/]*\.js$/, async (route) => {
+    const answer = await route.fetch();
+    old = true;
+    await route.fulfill({ response: answer, body: `${forget}\n${await answer.text()}` });
+  });
+  const errors = watchErrors(page);
+  await page.goto('/rotate');
+  await choose(page, pdfFile('scan.pdf', await makePdf({ pages: 2 })));
+  await expect(page.getByRole('list', { name: 'Pages' }).locator('img')).toHaveCount(2);
+  expect(old).toBe(true);
+  expect(errors).toEqual([]);
 });

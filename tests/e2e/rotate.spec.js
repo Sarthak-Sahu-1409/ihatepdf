@@ -111,3 +111,18 @@ test('pressing the button twice does not cancel the work', async ({ page }) => {
   await mainButton(page).dblclick();
   await expect(page.getByRole('heading', { name: /^60.pages turned$/ })).toBeVisible();
 });
+
+test('in a long file the pages further down are ready once you get there', async ({ page }) => {
+  await open(page, await makePdf({ pages: 160 }));
+  const list = page.getByRole('list', { name: 'Pages' }).getByRole('listitem');
+  await expect(list).toHaveCount(160);
+  await expect(list.last()).toHaveText('160');
+  await expect(list.last().getByRole('button')).toHaveCount(0);
+
+  const tall = (await list.last().boundingBox()).height;
+  await list.last().scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Turn page 160 right' }).click();
+  await expect(list.last().locator('img')).toBeVisible();
+  expect(Math.abs((await list.last().boundingBox()).height - tall)).toBeLessThan(2); // or the page would jump while scrolling
+  expect((await saved(page)).flatMap((angle, i) => (angle ? [[i + 1, angle]] : []))).toEqual([[160, 90]]);
+});

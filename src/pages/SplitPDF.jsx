@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ErrorNotice, FileLine, NextTools, Notice, Options, PageSheet, PdfGate, ResultActions, ResultStage, SheetGrid, ToolShell, Working } from '../components/kit';
 import { PagePicker } from '../components/split/PagePicker';
 import { PartsOnMat } from '../components/split/PartsOnMat';
@@ -10,7 +10,6 @@ import { useEngine } from '../hooks/useEngine';
 import { baseName, formatBytes, plural, uniqueNames } from '../lib/files';
 import { explain } from '../lib/messages';
 import { formatPages, parsePages } from '../lib/pageRanges';
-import { extrasOf } from '../lib/pdfjs';
 
 /** What each way of splitting makes, and what it is called while it happens. */
 const WAYS = {
@@ -42,19 +41,7 @@ export default function SplitPDF() {
   const [result, setResult] = useState(null); // { files, title }
   const [error, setError] = useState(null);
 
-  const [extras, setExtras] = useState(null); // { doc, fields, bookmarks }
-
   const { doc, pageCount } = pdf;
-  const loses = extras?.doc === doc ? extras : null;
-
-  useEffect(() => {
-    if (!doc) return;
-    let gone = false;
-    extrasOf(doc).then((found) => !gone && setExtras({ doc, ...found }));
-    return () => {
-      gone = true;
-    };
-  }, [doc]);
 
   const base = pdf.file ? baseName(pdf.file.name) : '';
   const all = Array.from({ length: pageCount }, (_, i) => i + 1);
@@ -199,12 +186,6 @@ export default function SplitPDF() {
                     {cut.groups.length > 0 && cutTally.unused.length > 0 && (
                       <p className="field-hint">{pagesAre(cutTally.unused)} not in any part, so left out.</p>
                     )}
-                  </div>
-                )}
-                {(loses?.fields || loses?.bookmarks) && (
-                  <div>
-                    {loses.fields && <p className="field-hint m-0">Fillable fields are not carried over. What was typed stays, but can no longer be edited.</p>}
-                    {loses.bookmarks && <p className="field-hint m-0">Bookmarks are not carried over.</p>}
                   </div>
                 )}
               </div>

@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run lint
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run build
@@ -48,34 +48,39 @@ jobs:
           path: dist
           retention-days: 7
 
-  # The same build is tested in four parts at once.
+  # The same build is tested in three browsers, each in four parts at once.
   browser:
-    name: Browser tests ${{ matrix.part }}/4
+    name: ${{ matrix.browser }} ${{ matrix.part }}/4
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        browser: [chromium, firefox, webkit] # webkit is the engine of Safari
         part: [1, 2, 3, 4]
+        include:
+          - { browser: chromium, projects: --project=desktop --project=phone }
+          - { browser: firefox, projects: --project=firefox }
+          - { browser: webkit, projects: --project=safari --project=iphone }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test ${{ matrix.projects }} --shard=${{ matrix.part }}/4
       # To see what went wrong: npx playwright show-trace <trace.zip>
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: failed-tests-${{ matrix.part }}
+          name: failed-tests-${{ matrix.browser }}-${{ matrix.part }}
           path: test-results
           retention-days: 7
 

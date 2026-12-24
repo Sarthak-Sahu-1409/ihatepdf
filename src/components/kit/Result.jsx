@@ -163,7 +163,7 @@ export function NextTools({ current, files }) {
   }
   const send = (path) => {
     if (state?.result) keepResult(state.result, files[0]);
-    handOff([new File([files[0].blob], files[0].name, { type: 'application/pdf' })]);
+    handOff([new File([files[0].blob], files[0].name, { type: 'application/pdf' })], path);
     navigate(path, { state: { handedOn: true } });
   };
   return (

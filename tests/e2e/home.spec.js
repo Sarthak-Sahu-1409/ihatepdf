@@ -133,7 +133,7 @@ test('no sideways scrolling and no large empty areas below the tools, at any wid
       return Math.max(tallest, document.documentElement.getBoundingClientRect().bottom - reached);
     });
     expect(gap, `at ${width} pixels wide`).toBeLessThan(100);
-    if (width >= 1024) {
+    if (width > 1024) { // Firefox can be a fraction of a pixel short of the 1024 where the second column starts
       // The two columns end at about the same height.
       const ends = await page.locator('#privacy dl, #how-it-works ul').evaluateAll((lists) => lists.map((el) => el.getBoundingClientRect().bottom));
       expect(Math.abs(ends[0] - ends[1]), `at ${width} pixels wide`).toBeLessThan(100);

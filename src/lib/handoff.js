@@ -4,13 +4,19 @@
  */
 let pending = null;
 
-export function handOff(files) {
-  pending = Array.from(files);
+/** `path` is the page they are for. */
+export function handOff(files, path) {
+  pending = { files: Array.from(files), path };
 }
 
-/** Returns the waiting files once, then forgets them. */
-export function takeHandOff() {
-  const files = pending;
+// Going Back before that page has loaded calls it off. Otherwise the files would turn up in the next tool that opens.
+window.addEventListener('popstate', () => {
   pending = null;
-  return files;
+});
+
+/** Returns the files waiting for this page once, then forgets them. */
+export function takeHandOff() {
+  const sent = pending;
+  pending = null;
+  return sent?.path === window.location.pathname ? sent.files : null;
 }

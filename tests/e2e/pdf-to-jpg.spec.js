@@ -20,7 +20,7 @@ const inkIn = (page, jpg) =>
   page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
-    const pen = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    const pen = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d');
     pen.drawImage(bitmap, 0, 0);
     const { data } = pen.getImageData(0, 0, bitmap.width, bitmap.height);
     let ink = 0;
@@ -177,7 +177,7 @@ test('a photo keeps its colours, whatever colour profile it carries', async ({ p
   for (const file of Object.values(files)) {
     const [blue, red] = await page.evaluate(async (base64) => {
       const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }));
-      const pen = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      const pen = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d');
       pen.drawImage(bitmap, 0, 0);
       return [0.25, 0.75].map((at) => [...pen.getImageData(bitmap.width * at, bitmap.height * at, 1, 1).data]);
     }, Buffer.from(file).toString('base64'));

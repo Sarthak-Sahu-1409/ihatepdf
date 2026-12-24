@@ -3,9 +3,12 @@ import { AppError } from './messages';
 
 let loading = null;
 
-/** pdf.js is large, so it is not part of the first page load. */
+/**
+ * pdf.js is large, so it is not part of the first page load.
+ * "legacy" brings along what older browsers lack. Without it, only browsers from 2026 could open a PDF.
+ */
 function loadPdfjs() {
-  loading ??= import('pdfjs-dist').then(
+  loading ??= import('pdfjs-dist/legacy/build/pdf.mjs').then(
     (lib) => {
       lib.GlobalWorkerOptions.workerSrc = workerUrl;
       return lib;
@@ -33,26 +36,6 @@ const ASSETS = {
   wasmUrl: '/pdfjs/wasm/',
 };
 
-/**
- * pdf.js 5.4 keeps one page count for all open documents: that of the last one opened. A 5-page file would refuse
- * page 2 as soon as a 1-page file is opened next to it. The count is only read while getPage is being called.
- */
-function keepOwnPageCount(doc, { PagesMapper }) {
-  const getPage = doc.getPage.bind(doc);
-  doc.getPage = (pageNumber) => {
-    PagesMapper.instance.pagesNumber = doc.numPages;
-    return getPage(pageNumber);
-  };
-}
-
-/**
- * Lets the browser itself decode the JPEGs in a PDF, which is several times faster. pdf.js 5.4 leaves this off in every
- * Chrome because of two bugs. Later releases use it wherever they still support Chrome, which is from 125, and
- * pdfWorker.js takes care of the one that is still there.
- */
-const chrome = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]);
-const DECODING = chrome ? { isImageDecoderSupported: chrome >= 125 } : {};
-
 let shared = null; // { worker, users }
 
 /** One worker serves every open PDF. Starting one takes a third of a second, so fifteen files would wait for fifteen. */
@@ -78,12 +61,6 @@ function returnWorkerOnDestroy(task, mine) {
   };
 }
 
-/** What a merged or split copy loses. Failing to find out is not a reason to refuse the file. */
-export async function extrasOf(doc) {
-  const [fields, outline] = await Promise.all([doc.getFieldObjects(), doc.getOutline()].map((p) => p.catch(() => null)));
-  return { fields: Object.keys(fields ?? {}).length > 0, bookmarks: (outline ?? []).length > 0 };
-}
-
 /**
  * Open a PDF for viewing.
  * @param {Uint8Array} bytes left untouched; pdf.js gets its own copy
@@ -93,14 +70,13 @@ export async function extrasOf(doc) {
 export async function openForViewing(bytes, password) {
   const lib = await loadPdfjs();
   const mine = borrowWorker(lib);
-  const task = lib.getDocument({ ...ASSETS, ...DECODING, data: bytes.slice(), password, verbosity: 0, worker: mine.worker });
+  const task = lib.getDocument({ ...ASSETS, data: bytes.slice(), password, verbosity: 0, worker: mine.worker });
   returnWorkerOnDestroy(task, mine);
   try {
     const doc = await task.promise;
-    keepOwnPageCount(doc, lib);
     const allowed = await doc.getPermissions();
     const { MODIFY_CONTENTS, ASSEMBLE } = lib.PermissionFlag;
-    const restricted = allowed !== null && !(allowed.includes(MODIFY_CONTENTS) && allowed.includes(ASSEMBLE));
+    const restricted = allowed !== null && !(allowed.has(MODIFY_CONTENTS) && allowed.has(ASSEMBLE));
     return { doc, restricted };
   } catch (error) {
     task.destroy();

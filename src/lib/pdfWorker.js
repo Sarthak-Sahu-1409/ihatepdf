@@ -1,4 +1,4 @@
-import 'pdfjs-dist/build/pdf.worker.min.mjs';
+import 'pdfjs-dist/legacy/build/pdf.worker.min.mjs';
 
 /**
  * pdf.js's own worker, with one correction. A photo in a PDF may carry a colour profile, which a PDF reader has to

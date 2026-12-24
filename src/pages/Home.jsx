@@ -93,8 +93,9 @@ export default function Home() {
     const images = files.filter(isImage);
     // Merge and JPG to PDF name the files they cannot use themselves.
     if (pdfs.length > 1 || (!pdfs.length && images.length)) {
-      handOff(files);
-      navigate(pdfs.length ? '/merge' : '/jpg-to-pdf');
+      const path = pdfs.length ? '/merge' : '/jpg-to-pdf';
+      handOff(files, path);
+      navigate(path);
       return;
     }
     if (pdfs.length) navigate('/', { state: { chosen: keepChosen(pdfs[0]) }, replace: file !== null });

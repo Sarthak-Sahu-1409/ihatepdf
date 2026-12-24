@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, degrees } from '@cantoo/pdf-lib';
+import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 import { expect, test } from '@playwright/test';
 import { choose, download, expectNoSidewaysScroll, makePdf, openPdf, pdfFile, watchErrors } from './helpers.js';
 
@@ -33,14 +33,15 @@ async function allRead(page) {
   await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 25_000 });
 }
 
-test('the order on the mat is the order in the file, by arrows and by dragging', async ({ page, isMobile, context }) => {
+test('the order on the mat is the order in the file, by arrows and by dragging', async ({ page, isMobile, browserName, context }) => {
   const errors = watchErrors(page);
   await open(page, [pdfFile('a.pdf', await marked(200, 2)), pdfFile('b.pdf', await marked(300, 1)), pdfFile('c.pdf', await marked(400, 1))]);
   await expect(mergeButton(page)).toHaveText(/^Merge 3.PDFs$/);
 
   const later = page.getByRole('button', { name: 'Move a.pdf later' });
   await later.click();
-  await later.click();
+  await expect(order(page)).toHaveText(['b.pdf', 'a.pdf', 'c.pdf']);
+  await later.press('Enter'); // Safari does not give the focus to a button that is clicked
   await expect(order(page)).toHaveText(['b.pdf', 'c.pdf', 'a.pdf']);
   await expect(later).toBeFocused();
   await later.press('Enter'); // already last
@@ -53,7 +54,7 @@ test('the order on the mat is the order in the file, by arrows and by dragging',
   const [from, to] = await Promise.all([grips.first().boundingBox(), grips.last().boundingBox()]);
   const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
   const [dx, dy] = [to.x - from.x, to.y - from.y];
-  if (isMobile) {
+  if (isMobile && browserName === 'chromium') {
     const cdp = await context.newCDPSession(page);
     const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     await touch('touchStart', { x, y });
@@ -176,18 +177,14 @@ test('a result can be changed and added to, and goes on to the next tool', async
   await expect(page.getByText(/^0 of 4 picked$/)).toBeVisible();
 });
 
-test('fillable fields that will be lost are named, and what was typed stays on the page', async ({ page }) => {
+test('fillable fields can still be filled in after merging', async ({ page }) => {
   const doc = await PDFDocument.create();
   const field = doc.getForm().createTextField('name');
   field.setText('Zelda Quartz');
   field.addToPage(doc.addPage([420, 595]), { x: 40, y: 500, width: 200, height: 30 });
   await open(page, [pdfFile('form.pdf', Buffer.from(await doc.save())), pdfFile('b.pdf', await marked(300, 1))]);
-  await expect(page.getByText('Fillable fields in form.pdf are not carried over.')).toBeVisible();
-
   const merged = await openPdf((await mergeAndSave(page)).bytes);
-  expect(merged.getForm().getFields()).toHaveLength(0);
-  const drawing = merged.getPage(0).node.Annots().lookup(0).get(PDFName.of('AP'));
-  expect(merged.context.lookup(drawing).has(PDFName.of('N'))).toBe(true);
+  expect(merged.getForm().getTextField('name').getText()).toBe('Zelda Quartz');
 });
 
 // The second press lands where Cancel appears, and a slower one where "Merge others" does.
