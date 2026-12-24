@@ -22,7 +22,7 @@ export function usePdfList() {
   const lastId = useRef(0);
   const jobs = useRef([]);
   const busy = useRef(false);
-  const mounted = useRef(false);
+  const left = useRef(false); // starts as false, because a file can be chosen before the effect below has run
   const docs = useRef(new Map()); // id → pdf.js document, or null until it has been read. No entry: the file was removed
 
   const closeDoc = (id) => {
@@ -31,10 +31,10 @@ export function usePdfList() {
   };
 
   useEffect(() => {
-    mounted.current = true;
+    left.current = false;
     const open = docs.current;
     return () => {
-      mounted.current = false;
+      left.current = true;
       for (const doc of open.values()) doc?.loadingTask.destroy();
     };
   }, []);
@@ -43,7 +43,7 @@ export function usePdfList() {
 
   const read = useCallback(
     async ({ id, file, password }) => {
-      const wanted = () => mounted.current && docs.current.has(id);
+      const wanted = () => !left.current && docs.current.has(id);
       if (!wanted()) return;
       if (password === undefined) patch(id, { status: 'reading' });
       try {

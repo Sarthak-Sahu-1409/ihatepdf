@@ -2,6 +2,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { unzipSync } from 'fflate';
 import { expect, test } from '@playwright/test';
 import { choose, download, makePdf, openPdf, pause, pdfFile, watchErrors } from './helpers.js';
+import { flag, png } from '../fixtures/images.js';
 
 const mainButton = (page) => page.locator('.tool-action .btn-main');
 const active = (page) => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : document.activeElement.innerText || document.activeElement.type || document.activeElement.tagName));
@@ -267,3 +268,27 @@ test('when part of the app cannot be loaded, it says so instead of blaming the f
   await page.getByRole('button', { name: /^Save 1.turned page$/ }).click();
   await expect(page.getByRole('alert')).toContainText('Part of the app did not load');
 });
+
+// The page is on the screen a moment before React has finished with it. On a slow phone that moment is long enough to choose a file.
+for (const tool of ['merge', 'split', 'compress', 'rotate', 'sign', 'watermark', 'pdf-to-jpg', 'jpg-to-pdf']) {
+  test(`a file chosen the moment ${tool} appears is not lost`, async ({ page }) => {
+    const image = tool === 'jpg-to-pdf';
+    const bytes = image ? Buffer.from(png(flag(200, 100))) : await makePdf({ pages: 2 });
+    await page.addInitScript(
+      ({ base64, name, type }) => {
+        new MutationObserver((_, watcher) => {
+          const input = document.querySelector('main input[type="file"]');
+          if (!input) return;
+          watcher.disconnect();
+          const files = new DataTransfer();
+          files.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name, { type }));
+          input.files = files.files;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        }).observe(document, { childList: true, subtree: true });
+      },
+      { base64: bytes.toString('base64'), name: image ? 'early.png' : 'early.pdf', type: image ? 'image/png' : 'application/pdf' },
+    );
+    await page.goto(`/${tool}`);
+    await expect(page.locator('.tool-stage img').first()).toBeVisible();
+  });
+}

@@ -70,7 +70,8 @@ export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio, wai
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
         const ratio = canvas.width / canvas.height;
         canvas.width = 0;
-        if (gone || !blob) return;
+        if (gone) return;
+        if (!blob) throw new Error('The browser made no picture');
         url = URL.createObjectURL(blob);
         setPicture({ url, ratio });
         onRatio?.(ratio);
