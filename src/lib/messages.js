@@ -12,6 +12,7 @@ const MESSAGES = {
   IMAGE_UNSUPPORTED: ['This browser cannot open that image', 'Save it as a JPG or PNG and add it again.'],
   EMPTY: ['There is nothing to work on', 'Select at least one page.'],
   TOO_BIG: ['This file is too big for this device', 'The browser ran out of memory. Close other tabs, or work on fewer pages at a time.'],
+  NOT_LOADED: ['Part of the app did not load', 'Check your connection, reload this page and choose the file again.'],
   UNKNOWN: ['That did not work', 'Your original file is unchanged. Try again, or try another copy of the file.'],
 };
 
@@ -19,6 +20,7 @@ function codeOf(error) {
   if (error?.code && MESSAGES[error.code]) return error.code;
   if (error?.name === 'InvalidPDFException' || error?.name === 'FormatError') return 'CORRUPT';
   if (error?.name === 'RangeError' || /out of memory|allocation failed|array buffer/i.test(error?.message ?? '')) return 'TOO_BIG';
+  if (/dynamically imported module|importing a module|fake worker/i.test(error?.message ?? '')) return 'NOT_LOADED';
   return 'UNKNOWN';
 }
 

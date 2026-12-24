@@ -3,13 +3,26 @@ import { AppError } from './messages';
 
 let loading = null;
 
-/** pdf.js is large, so it only loads once a file has been chosen. */
+/** pdf.js is large, so it is not part of the first page load. */
 function loadPdfjs() {
-  loading ??= import('pdfjs-dist').then((lib) => {
-    lib.GlobalWorkerOptions.workerSrc = workerUrl;
-    return lib;
-  });
+  loading ??= import('pdfjs-dist').then(
+    (lib) => {
+      lib.GlobalWorkerOptions.workerSrc = workerUrl;
+      return lib;
+    },
+    (error) => {
+      loading = null; // so the next file is a new chance
+      throw error;
+    },
+  );
   return loading;
+}
+
+/** Fetches what opening a PDF takes, so the first page shows sooner. If it fails, opening the PDF says why. */
+export function warmUp() {
+  loadPdfjs()
+    .then(() => fetch(workerUrl))
+    .catch(() => {});
 }
 
 // Served by the pdfjsAssets plugin in vite.config.js. Needed for CJK text, unembedded fonts and JPEG 2000 scans.

@@ -88,5 +88,6 @@ export default defineConfig({
   },
 
   worker: { format: 'es' },
-  optimizeDeps: { exclude: ['@jsquash/jpeg'] },
+  // Found only when a PDF is opened. Packaging it at that moment would leave the page waiting for a worker that never starts.
+  optimizeDeps: { exclude: ['@jsquash/jpeg', 'pdfjs-dist/build/pdf.worker.min.mjs'] },
 });

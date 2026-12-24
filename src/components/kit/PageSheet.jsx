@@ -27,8 +27,8 @@ function schedule(run) {
   };
 }
 
-/** The picture of one PDF page. Fills the width of its parent and keeps the page's own proportions. */
-export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio }) {
+/** The picture of one PDF page. Fills the width of its parent and keeps the page's own proportions. `waiting` shows until it is there. */
+export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio, waiting }) {
   const box = useRef(null);
   const [near, setNear] = useState(false);
   const [picture, setPicture] = useState(null); // { url, ratio } once drawn
@@ -69,6 +69,7 @@ export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio }) {
   return (
     <span ref={box} className="block w-full overflow-hidden bg-paper" style={{ aspectRatio: picture?.ratio ?? 1 / 1.414 }}>
       {picture && <img src={picture.url} alt={alt} draggable="false" className="block h-full w-full" />}
+      {!picture && !failed && waiting}
       {failed && <span className="grid h-full place-items-center p-2 text-center text-xs text-ink-3">No preview for this page</span>}
     </span>
   );

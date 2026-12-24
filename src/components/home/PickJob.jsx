@@ -43,7 +43,14 @@ export function PickJob({ file, over, onFiles, children }) {
                 {locked ? <Lock size={28} strokeWidth={1.5} aria-hidden="true" /> : <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />}
               </span>
             ) : (
-              <PageImage doc={doc} pageNumber={1} width={240} alt="Its first page" onRatio={setRatio} />
+              <PageImage
+                doc={doc}
+                pageNumber={1}
+                width={240}
+                alt="Its first page"
+                onRatio={setRatio}
+                waiting={<span className="grid h-full place-items-center text-[14px] text-ink-2">Opening…</span>}
+              />
             )}
           </span>
         </span>

@@ -51,7 +51,9 @@ export function useEngine() {
         };
         worker.onerror = (event) => {
           event.preventDefault();
-          finish(() => reject(new AppError(/memory|allocation/i.test(event.message ?? '') ? 'TOO_BIG' : 'UNKNOWN')));
+          // Without a message, the worker's own file could not be loaded.
+          const code = /memory|allocation/i.test(event.message ?? '') ? 'TOO_BIG' : event.message ? 'UNKNOWN' : 'NOT_LOADED';
+          finish(() => reject(new AppError(code)));
         };
         worker.postMessage({ action, payload });
       });

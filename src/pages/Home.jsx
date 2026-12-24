@@ -7,6 +7,7 @@ import { useKeptFocus } from '../hooks/useKeptFocus';
 import { PickJob } from '../components/home/PickJob';
 import { ToolSheet } from '../components/home/ToolSheet';
 import { chosenFile, keepChosen } from '../lib/chosen';
+import { warmUp } from '../lib/pdfjs';
 import { TOOLS, toolById } from '../lib/tools';
 import { isImage, isPdf } from '../lib/files';
 import { handOff } from '../lib/handoff';
@@ -73,6 +74,11 @@ function Mat() {
 export default function Home() {
   const navigate = useNavigate();
   const { state } = useLocation();
+
+  useEffect(() => {
+    const soon = setTimeout(warmUp, 300);
+    return () => clearTimeout(soon);
+  }, []);
   const file = chosenFile(state?.chosen);
   const [left, setLeft] = useState({ files: [] }); // what found no place in the last drop, and with which PDF that was
   const root = useRef(null);

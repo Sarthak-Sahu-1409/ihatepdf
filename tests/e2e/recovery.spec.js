@@ -212,3 +212,35 @@ test('the home page offers only tools that can take the file', async ({ page }) 
   await expect(page.locator('main a[href="/pdf-to-jpg"]')).toBeVisible();
   await expect(page.getByRole('link', { name: /JPG to PDF/ })).toHaveCount(0);
 });
+
+test('a PDF that takes a while to open says so, and then shows its first page', async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/pdfWorker/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/');
+  await choose(page, pdfFile('letter.pdf', await makePdf({ pages: 2 })));
+  await expect(page.getByText('Opening…')).toBeVisible();
+  release();
+  await expect(page.getByRole('img', { name: 'Its first page' })).toBeVisible();
+  await expect(page.getByText(/^2.pages, /)).toBeVisible();
+  await expect(page.getByText('Opening…')).toHaveCount(0);
+});
+
+test('when part of the app cannot be loaded, it says so instead of blaming the file', async ({ page }) => {
+  await page.route(/pdfWorker/, (route) => route.abort());
+  await page.goto('/');
+  await choose(page, pdfFile('letter.pdf', await makePdf({ pages: 1 })));
+  await expect(page.getByRole('alert')).toContainText('Part of the app did not load');
+  await expect(page.getByText('Opening…')).toHaveCount(0);
+
+  await page.unroute(/pdfWorker/);
+  await page.route(/assets\/worker-/, (route) => route.abort());
+  await page.goto('/rotate');
+  await choose(page, pdfFile('letter.pdf', await makePdf({ pages: 1 })));
+  await page.getByRole('button', { name: 'Turn page 1 right' }).click();
+  await page.getByRole('button', { name: /^Save 1.turned page$/ }).click();
+  await expect(page.getByRole('alert')).toContainText('Part of the app did not load');
+});

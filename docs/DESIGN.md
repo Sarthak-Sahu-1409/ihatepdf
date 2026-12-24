@@ -38,7 +38,7 @@ One family, Archivo Variable, self-hosted. Headings use its wide cut (`font-stre
 
 Things that lead somewhere look like buttons: they have a border, and the place you are is filled in green. The bar stays at the top while the page scrolls. It has a Back button on every page but the first, and the eight tools, behind a "Tools" button where there is no room for them. Each tool page also has an "All tools" button above its title. No link leads out of the app.
 
-On the home page, choosing a PDF leads to one question, "What do you want to do with it?", with the PDF on one side and one button for each tool that can take it. The PDF lies in a darker place that starts and ends level with the buttons, with its first page in the middle, tall or wide. Back leads from the tool to that question again.
+On the home page, choosing a PDF leads to one question, "What do you want to do with it?", with the PDF on one side and one button for each tool that can take it. The PDF lies in a darker place that starts and ends level with the buttons, with its first page in the middle, tall or wide. Until that page is drawn, the sheet says "Opening…", so it never looks empty by mistake. Back leads from the tool to that question again.
 
 A finished file offers "Make changes", a fresh start and the other tools. The Back button, the app's own or that of the browser or phone, goes from a result to the workspace, never straight out of the tool. After a result went on to the next tool, Back finds that result again.
 
