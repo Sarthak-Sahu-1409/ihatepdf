@@ -74,7 +74,12 @@ jobs:
         with:
           name: dist
           path: dist
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Install the browser
+        run: | # this download hangs now and then, so it gets three tries
+          for i in 1 2 3; do
+            timeout --kill-after=10 150 npx playwright install --with-deps ${{ matrix.browser }} && exit 0
+          done
+          exit 1
       - run: npx playwright test ${{ matrix.projects }} --shard=${{ matrix.part }}/4
       # To see what went wrong: npx playwright show-trace <trace.zip>
       - uses: actions/upload-artifact@v7
