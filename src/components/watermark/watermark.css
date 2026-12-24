@@ -1,0 +1,37 @@
+/* Many settings, so they sit closer together. */
+.stamp-stage ~ .tool-body {
+  gap: 16px;
+}
+
+/* The whole page has to be in view, or people cannot judge where the mark sits. */
+.stamp-page {
+  --room: max(280px, calc(100dvh - 240px));
+  width: min(100%, calc(var(--room) * var(--ratio)));
+}
+
+@media (max-width: 899px) {
+  .stamp-stage {
+    min-height: 0;
+    padding-block: 16px 8px;
+  }
+
+  .stamp-page {
+    --room: max(180px, 34dvh);
+  }
+}
+
+/* On phones the page stays in view while the controls scroll underneath it, so every change can be seen.
+   Not when the phone lies on its side: nothing would be left for the controls. */
+@media (max-width: 899px) and (min-height: 600px) {
+  .stamp-stage {
+    position: sticky;
+    top: var(--bar);
+    z-index: 4;
+    align-self: start;
+  }
+
+  /* What takes the focus must not end up behind it. */
+  html:has(.stamp-stage) {
+    scroll-padding-top: calc(max(180px, 34dvh) + 136px + var(--bar));
+  }
+}
