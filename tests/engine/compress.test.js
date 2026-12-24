@@ -150,6 +150,18 @@ describe('compress', () => {
     expect((await imagesIn(out.bytes))[0].width).toBe(600); // the largest use: 4 inches at 150 dpi
   });
 
+  it('gives the same file whether pictures are done one by one or several at once', async () => {
+    const soft = { bytes: zlibSync(new Uint8Array(1200 * 900).fill(120)), dict: { ColorSpace: 'DeviceGray', Filter: 'FlateDecode', Width: 1200, Height: 900 } };
+    const pages = Array.from({ length: 6 }, (_, i) => [{ bytes: camera.slice(), dict: jpegDict, mask: i % 2 ? soft : undefined, at: [0, 0, 144, 108] }]);
+    const bytes = await withImages(pages);
+    const alone = await compress({ bytes, level: 'balanced' }, { codec });
+    const values = [];
+    const together = await compress({ bytes, level: 'balanced' }, { codec: { ...codec, lanes: 4 }, progress: (value) => values.push(value) });
+    expect(together).toEqual(alone);
+    expect(together.imagesShrunk).toBe(6);
+    expect(values).toEqual([...values].sort((a, b) => a - b));
+  });
+
   it('returns the original bytes when there is nothing to gain', async () => {
     const first = await compress({ bytes: await withImages([[{ bytes: camera, dict: jpegDict, at: [0, 0, 144, 108] }]]), level: 'max' }, { codec });
     const again = await compress({ bytes: first.bytes, level: 'light' }, { codec });

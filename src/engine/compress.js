@@ -1,11 +1,12 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString } from '@cantoo/pdf-lib';
 import { zlibSync } from 'fflate';
+import { inLanes } from '../lib/lanes.js';
 import { filtersOf, inflate, numberIn } from './content.js';
 import { readJpeg } from './images.js';
-import { deflatePixels, unpredict } from './lossless.js';
+import { unpredict } from './lossless.js';
 import { measureImages } from './measure.js';
 import { openPdf, savePdf } from './open.js';
-import { shrinkPixels } from './resample.js';
+import { reencode } from './reencode.js';
 import { dropUnused } from './unused.js';
 
 /** `dpi` applies to the size an image is drawn at; `side` (pixels) to images whose drawn size is unknown. */
@@ -62,8 +63,8 @@ function applyPalette(indexes, palette, channels) {
   return out;
 }
 
-/** @returns the image's samples as { data, width, height, stride } (stride: values per pixel), or null to leave it alone */
-async function decode(stream, space, codec) {
+/** @returns the image as { width, height, stride } (stride: values per pixel) with its { jpeg } or its samples as { data }, or null to leave it alone */
+function unpack(stream, space) {
   const { dict } = stream;
   const [width, height, bits] = ['Width', 'Height', 'BitsPerComponent'].map((key) => numberIn(dict, key));
   if (!width || !height || width * height > TOO_LARGE) return null;
@@ -80,8 +81,7 @@ async function decode(stream, space, codec) {
     if (info.width !== width || info.height !== height) return null;
     // RGB stored without the usual conversion, marked only in the PDF. The decoder would get the colours wrong.
     if (info.adobe === null && last.parms && numberIn(last.parms, 'ColorTransform') === 0 && info.components === 3) return null;
-    const { data } = await codec.decodeJpeg(bytes);
-    return { data, width, height, stride: 4 };
+    return { jpeg: bytes, width, height, stride: 4 };
   }
 
   if (bits !== 8 || (last && !DECODABLE.has(last.name))) return null;
@@ -107,16 +107,6 @@ function targetSize({ width, height }, drawn, { dpi, side }) {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-function toRgba({ data, width, height, stride }) {
-  if (stride === 4) return data;
-  const out = new Uint8ClampedArray(width * height * 4);
-  for (let i = 0; i < width * height; i++) {
-    for (let c = 0; c < 3; c++) out[i * 4 + c] = data[i * stride + (stride === 1 ? 0 : c)];
-    out[i * 4 + 3] = 255;
-  }
-  return out;
-}
-
 /** Swap in a smaller version of an image. Changes nothing and returns false if there is none at this level, null if there never is. */
 async function shrinkImage(context, ref, drawn, level, codec, { isMask = false } = {}) {
   const stream = context.lookup(ref);
@@ -126,29 +116,21 @@ async function shrinkImage(context, ref, drawn, level, codec, { isMask = false }
   if (!space || (isMask && (space.channels !== 1 || space.palette))) return null;
   if (space.palette && dict.has(name('Decode'))) return null;
 
-  const pixels = await decode(stream, space, codec);
+  const pixels = unpack(stream, space);
   if (!pixels) return null;
   const size = targetSize(pixels, drawn, level);
   const resized = size.width < pixels.width || size.height < pixels.height;
-  const small = resized ? { ...shrinkPixels(pixels, size.width, size.height, pixels.stride), stride: pixels.stride } : pixels;
+  const lossless = isMask && pixels.stride === 1; // transparency has hard edges that JPEG would smudge
+  if (lossless && !resized) return false;
 
-  let bytes;
-  let format;
-  if (isMask && pixels.stride === 1) {
-    // Transparency has hard edges that JPEG would smudge.
-    if (!resized) return false;
-    ({ bytes, dict: format } = deflatePixels(small.data, small.width, small.height, 1));
-  } else {
-    const gray = space.channels === 1;
-    bytes = await codec.encodeJpeg({ data: toRgba(small), width: small.width, height: small.height }, { quality: isMask ? 85 : level.quality, gray });
-    if (readJpeg(bytes)?.components !== space.channels) return false;
-    format = { Filter: 'DCTDecode' };
-  }
+  const job = { ...pixels, size, lossless, quality: isMask ? 85 : level.quality, gray: space.channels === 1 };
+  const { bytes, dict: format } = await (codec.reencode ? codec.reencode(job) : reencode(job, codec));
+  if (!lossless && readJpeg(bytes)?.components !== space.channels) return false;
   if (bytes.length > stream.contents.length * WORTH_IT) return false;
 
   const changed = PDFDict.fromMapWithContext(new Map(dict.entries()), context);
   changed.delete(name('DecodeParms'));
-  const updates = { ...format, Width: small.width, Height: small.height, BitsPerComponent: 8, ...(space.palette && { ColorSpace: space.base }) };
+  const updates = { ...format, Width: size.width, Height: size.height, BitsPerComponent: 8, ...(space.palette && { ColorSpace: space.base }) };
   for (const [key, value] of Object.entries(updates)) changed.set(name(key), context.obj(value));
   context.assign(ref, PDFRawStream.of(changed, bytes));
   return true;
@@ -203,10 +185,12 @@ export async function compress({ bytes, password, level }, { codec, progress = (
     else maskSizes.set(mask, { width: Math.max(size.width, other?.width ?? 0), height: Math.max(size.height, other?.height ?? 0) });
   }
 
-  const shrunkMasks = new Map();
+  const shrunkMasks = new Map(); // as promises: images that share a mask may be worked on at the same time
   let imagesShrunk = 0;
   let imagesSkipped = 0; // of a kind that no level can shrink
-  for (const [i, [ref, { dict }]] of images.entries()) {
+  let finished = 0;
+  const pixels = ([, { dict }]) => (numberIn(dict, 'Width') ?? 0) * (numberIn(dict, 'Height') ?? 0);
+  await inLanes(images, { lanes: codec?.lanes ?? 1, pixels }, async ([ref, { dict }]) => {
     try {
       const maskRef = dict.get(name('SMask'));
       const mask = context.lookup(maskRef);
@@ -217,10 +201,9 @@ export async function compress({ bytes, password, level }, { codec, progress = (
       else {
         const shrunk = await shrinkImage(context, ref, drawn.get(ref), settings, codec);
         if (maskable && !shrunkMasks.has(maskRef)) {
-          shrunkMasks.set(maskRef, false);
-          shrunkMasks.set(maskRef, await shrinkImage(context, maskRef, maskSizes.get(maskRef), settings, codec, { isMask: true }));
+          shrunkMasks.set(maskRef, shrinkImage(context, maskRef, maskSizes.get(maskRef), settings, codec, { isMask: true }).catch(() => null));
         }
-        const shrunkMask = maskable ? shrunkMasks.get(maskRef) : null;
+        const shrunkMask = maskable ? await shrunkMasks.get(maskRef) : null;
         if (shrunk || shrunkMask) imagesShrunk++;
         else if (shrunk === null && shrunkMask === null) imagesSkipped++;
       }
@@ -228,8 +211,8 @@ export async function compress({ bytes, password, level }, { codec, progress = (
       // One odd image is no reason to give up on the rest: it stays as it was.
       imagesSkipped++;
     }
-    progress(10 + ((i + 1) / images.length) * 75);
-  }
+    progress(10 + (++finished / images.length) * 75);
+  });
 
   deflatePlainStreams(context);
   progress(90);

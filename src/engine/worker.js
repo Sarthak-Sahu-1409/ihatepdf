@@ -1,6 +1,7 @@
 import { makeCodec } from './codec.js';
 import { compress } from './compress.js';
 import { toAppError } from './errors.js';
+import { withPool } from './imagePool.js';
 import { imagesToPdf } from './imagesToPdf.js';
 import { merge } from './merge.js';
 import { rotate } from './rotate.js';
@@ -9,7 +10,7 @@ import { split } from './split.js';
 import { watermark } from './watermark.js';
 
 const ACTIONS = { compress, imagesToPdf, merge, rotate, sign, split, watermark };
-const codec = makeCodec();
+const codec = withPool(makeCodec());
 
 /** Hand the output over instead of copying it. */
 const buffersOf = (result) =>

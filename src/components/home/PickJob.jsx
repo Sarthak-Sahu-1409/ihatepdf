@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Lock } from 'lucide-react';
+import { ArrowRight, FileWarning, Lock } from 'lucide-react';
 import { ErrorNotice, FileName, FilePicker, PageImage } from '../kit';
 import { useGlance } from '../../hooks/useGlance';
 import { formatBytes, plural } from '../../lib/files';
@@ -22,6 +22,7 @@ const JOBS = {
 export function PickJob({ file, over, onFiles, children }) {
   const heading = useRef(null);
   const { doc, locked, error } = useGlance(file);
+  const [ratio, setRatio] = useState(1 / 1.414);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -35,17 +36,19 @@ export function PickJob({ file, over, onFiles, children }) {
       </h1>
 
       <div className="pick-file">
-        <span className="sheet pick-page">
-          {locked ? (
-            <span className="grid aspect-[1/1.414] place-items-center text-ink-3">
-              <Lock size={28} strokeWidth={1.5} aria-hidden="true" />
-            </span>
-          ) : (
-            <PageImage doc={doc} pageNumber={1} width={240} alt="Its first page" />
-          )}
+        <span className="pick-view">
+          <span className="sheet pick-page" style={{ '--ratio': locked || error ? 1 / 1.414 : ratio }}>
+            {locked || error ? (
+              <span className="grid aspect-[1/1.414] place-items-center text-ink-3">
+                {locked ? <Lock size={28} strokeWidth={1.5} aria-hidden="true" /> : <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />}
+              </span>
+            ) : (
+              <PageImage doc={doc} pageNumber={1} width={240} alt="Its first page" onRatio={setRatio} />
+            )}
+          </span>
         </span>
         <div className="min-w-0">
-          <p className="m-0 line-clamp-3 text-[17px] font-semibold leading-6 wrap-anywhere" title={file.name}>
+          <p className="m-0 line-clamp-3 text-balance text-[17px] font-semibold leading-6 wrap-anywhere" title={file.name}>
             <FileName>{file.name}</FileName>
           </p>
           <p className="m-0 mt-1 text-mat-text" aria-live="polite">

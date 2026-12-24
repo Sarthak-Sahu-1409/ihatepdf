@@ -1,3 +1,4 @@
+import { inLanes, lanesFor } from '../../lib/lanes';
 import { AppError, explain } from '../../lib/messages';
 import { renderPage } from '../../lib/pdfjs';
 
@@ -81,30 +82,37 @@ export function releaseImages(images) {
 }
 
 /**
- * Turns pages into JPGs, one at a time.
+ * Turns pages into JPGs, a few at a time.
  * @returns {Promise<object[] | null>} null once `signal` is aborted. Free the result with releaseImages().
  */
 export async function pagesToJpg(doc, pages, { dpi, baseName, signal, onProgress }) {
   const digits = Math.max(2, String(doc.numPages).length); // so page-02 sorts before page-10
-  const images = [];
-  try {
-    for (const pageNumber of pages) {
-      if (signal.aborted) break;
-      try {
-        const image = await pageToJpg(doc, pageNumber, dpi, pages.length === 1 ? 1000 : 400);
-        const suffix = doc.numPages === 1 ? '' : `-page-${String(pageNumber).padStart(digits, '0')}`;
-        images.push({ ...image, name: `${baseName}${suffix}.jpg` });
-      } catch (error) {
-        throw new AppError(explain(error).code, `Page ${pageNumber}`);
-      }
-      onProgress((images.length / pages.length) * 100);
+  const images = new Map();
+  let failure = null;
+
+  const pixels = async (pageNumber) => {
+    const { width, height } = outputSize((await doc.getPage(pageNumber)).getViewport({ scale: 1 }), dpi);
+    return width * height;
+  };
+  const work = async (pageNumber) => {
+    if (signal.aborted || failure) return;
+    try {
+      const image = await pageToJpg(doc, pageNumber, dpi, pages.length === 1 ? 1000 : 400);
+      const suffix = doc.numPages === 1 ? '' : `-page-${String(pageNumber).padStart(digits, '0')}`;
+      images.set(pageNumber, { ...image, name: `${baseName}${suffix}.jpg` });
+      if (!signal.aborted) onProgress((images.size / pages.length) * 100);
+    } catch (error) {
+      failure ??= new AppError(explain(error).code, `Page ${pageNumber}`);
     }
+  };
+
+  try {
+    await inLanes(pages, { lanes: lanesFor(navigator), pixels }, work);
   } catch (error) {
-    releaseImages(images);
-    if (signal.aborted) return null;
-    throw error;
+    failure ??= error;
   }
-  if (!signal.aborted) return images;
-  releaseImages(images);
-  return null;
+  if (!signal.aborted && !failure) return pages.map((pageNumber) => images.get(pageNumber));
+  releaseImages(images.values());
+  if (signal.aborted) return null;
+  throw failure;
 }

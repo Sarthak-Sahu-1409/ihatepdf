@@ -1,4 +1,4 @@
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import workerUrl from './pdfWorker.js?worker&url';
 import { AppError } from './messages';
 
 let loading = null;
@@ -31,6 +31,14 @@ function keepOwnPageCount(doc, { PagesMapper }) {
     return getPage(pageNumber);
   };
 }
+
+/**
+ * Lets the browser itself decode the JPEGs in a PDF, which is several times faster. pdf.js 5.4 leaves this off in every
+ * Chrome because of two bugs. Later releases use it wherever they still support Chrome, which is from 125, and
+ * pdfWorker.js takes care of the one that is still there.
+ */
+const chrome = Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]);
+const DECODING = chrome ? { isImageDecoderSupported: chrome >= 125 } : {};
 
 let shared = null; // { worker, users }
 
@@ -72,7 +80,7 @@ export async function extrasOf(doc) {
 export async function openForViewing(bytes, password) {
   const lib = await loadPdfjs();
   const mine = borrowWorker(lib);
-  const task = lib.getDocument({ ...ASSETS, data: bytes.slice(), password, verbosity: 0, worker: mine.worker });
+  const task = lib.getDocument({ ...ASSETS, ...DECODING, data: bytes.slice(), password, verbosity: 0, worker: mine.worker });
   returnWorkerOnDestroy(task, mine);
   try {
     const doc = await task.promise;

@@ -168,6 +168,23 @@ test('the original and the copy can be compared, page by page and close up', asy
   await expectNoSidewaysScroll(page);
 });
 
+test('text that packs much smaller counts as a success, also without pictures', async ({ page }) => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont('Helvetica');
+  for (let p = 0; p < 3; p++) {
+    const sheet = doc.addPage([595, 842]);
+    sheet.node.setFontDictionary(key('F'), font.ref);
+    const lines = Array.from({ length: 50 }, (_, i) => `(Line ${i + 1} of page ${p + 1}: the rent is due on the first day.) Tj 0 -15 Td`).join('\n');
+    sheet.node.set(key('Contents'), doc.context.register(doc.context.stream(`BT /F 11 Tf 50 790 Td ${lines} ET`)));
+  }
+  await open(page, Buffer.from(await doc.save({ useObjectStreams: false })));
+  await start(page).click();
+  await expect(page.getByRole('heading', { name: /KB is now .*KB$/ })).toBeFocused();
+  await expect(page.getByText(/No pictures were shrunk/)).toBeVisible();
+  const { bytes } = await download(page);
+  expect((await PDFDocument.load(bytes)).getPageCount()).toBe(3);
+});
+
 test('Back leads from "No pictures to shrink" to the work, not out of the tool', async ({ page }) => {
   await page.goto('/');
   await page.locator('main a[href="/compress"]').click();

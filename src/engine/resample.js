@@ -19,6 +19,7 @@ function shares(oldSize, newSize) {
  */
 export function shrinkPixels({ data, width, height }, newWidth, newHeight, channels) {
   const across = shares(width, newWidth);
+  const { target, inside } = across;
   const down = shares(height, newHeight);
   const colors = Math.min(channels, 3);
   const out = new Uint8ClampedArray(newWidth * newHeight * channels).fill(255);
@@ -29,13 +30,31 @@ export function shrinkPixels({ data, width, height }, newWidth, newHeight, chann
 
   for (let y = 0; y < height; y++) {
     line.fill(0);
-    for (let x = 0, from = y * width * channels; x < width; x++, from += channels) {
-      const to = across.target[x] * colors;
-      const share = across.inside[x];
-      for (let c = 0; c < colors; c++) {
-        const value = data[from + c];
-        line[to + c] += value * share;
-        line[to + colors + c] += value * (1 - share);
+    // Written out per number of colours: this runs for every pixel, and a loop inside it takes twice as long.
+    if (colors === 1) {
+      for (let x = 0, from = y * width; x < width; x++, from++) {
+        const to = target[x];
+        const value = data[from];
+        const part = value * inside[x];
+        line[to] += part;
+        line[to + 1] += value - part;
+      }
+    } else {
+      for (let x = 0, from = y * width * channels; x < width; x++, from += channels) {
+        const to = target[x] * 3;
+        const share = inside[x];
+        const red = data[from];
+        const green = data[from + 1];
+        const blue = data[from + 2];
+        const r = red * share;
+        const g = green * share;
+        const b = blue * share;
+        line[to] += r;
+        line[to + 1] += g;
+        line[to + 2] += b;
+        line[to + 3] += red - r;
+        line[to + 4] += green - g;
+        line[to + 5] += blue - b;
       }
     }
 

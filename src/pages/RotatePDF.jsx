@@ -23,7 +23,7 @@ export default function RotatePDF() {
   const targets = selected.size ? [...selected] : pages;
 
   const turn = (list, by) => {
-    setTurns((t) => list.reduce((next, p) => ({ ...next, [p]: (next[p] ?? 0) + by }), t));
+    setTurns((t) => ({ ...t, ...Object.fromEntries(list.map((p) => [p, (t[p] ?? 0) + by])) }));
     const now = ((((turns[list[0]] ?? 0) + by) % 360) + 360) % 360;
     if (list.length === 1) setSaid(`Page ${list[0]} is ${now ? `turned ${now} degrees` : 'back as it was'}`);
     else setSaid((before) => `${plural(list.length, 'page')} turned ${by < 0 ? 'left' : 'right'}${before.endsWith('.') ? '' : '.'}`); // different each time, or it is read out only once

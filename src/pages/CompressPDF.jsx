@@ -76,7 +76,7 @@ export default function CompressPDF() {
       const smaller = !facts.unchanged && facts.after < facts.before;
       const percent = smaller ? Math.floor((1 - facts.after / facts.before) * 100) : 0; // rounded down, so it never claims more than was saved
       const blob = smaller ? new Blob([bytes], { type: 'application/pdf' }) : null;
-      setResults((r) => ({ ...r, [wanted]: { ...facts, percent, blob, worthIt: facts.imagesFound > 0 && percent >= WORTH_IT } }));
+      setResults((r) => ({ ...r, [wanted]: { ...facts, percent, blob, worthIt: percent >= WORTH_IT } }));
       setShowing(true);
     } catch (e) {
       setError(explain(e));

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
+import { flag, jpeg, withSwappedProfile } from '../fixtures/images.js';
 import { choose, download, expectNoSidewaysScroll, makePdf, pause, pdfFile, watchErrors } from './helpers.js';
 
 /** What a JPG file says about itself. */
@@ -161,4 +162,26 @@ test('pressing the button twice does not cancel the work', async ({ page }) => {
   await open(page, await makePdf({ pages: 5 }));
   await mainButton(page).dblclick();
   await expect(page.getByRole('heading', { name: /^5.JPGs made$/ })).toBeVisible();
+});
+
+test('a photo keeps its colours, whatever colour profile it carries', async ({ page }) => {
+  const doc = await PDFDocument.create();
+  for (const picture of [jpeg(flag(600, 400)), withSwappedProfile(jpeg(flag(600, 400)))]) {
+    doc.addPage([600, 400]).drawImage(await doc.embedJpg(picture), { x: 0, y: 0, width: 600, height: 400 });
+  }
+  await open(page, Buffer.from(await doc.save()), 'photos.pdf');
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: /^2.JPGs made$/ })).toBeVisible();
+  const files = unzipSync((await download(page)).bytes);
+  expect(Object.keys(files)).toEqual(['photos-page-01.jpg', 'photos-page-02.jpg']);
+  for (const file of Object.values(files)) {
+    const [blue, red] = await page.evaluate(async (base64) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }));
+      const pen = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      pen.drawImage(bitmap, 0, 0);
+      return [0.25, 0.75].map((at) => [...pen.getImageData(bitmap.width * at, bitmap.height * at, 1, 1).data]);
+    }, Buffer.from(file).toString('base64'));
+    expect(red[0] - red[2]).toBeGreaterThan(200);
+    expect(blue[2] - blue[0]).toBeGreaterThan(200);
+  }
 });

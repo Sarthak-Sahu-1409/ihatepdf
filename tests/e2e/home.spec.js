@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { png } from '../fixtures/images.js';
 import { createCanvas } from '@napi-rs/canvas';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { lockedPdf } from '../fixtures/pdfs.js';
 import { choose, expectNoSidewaysScroll, makePdf, pdfFile, watchErrors } from './helpers.js';
 
@@ -57,6 +58,23 @@ test('one PDF can be chosen, taken off again, and given to a tool', async ({ pag
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: /^Fix the PDF/ })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('the chosen PDF lines up with the buttons, whether its pages are tall or wide', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'On a phone it lies above them');
+  for (const size of [[595, 842], [960, 540], [300, 1500]]) {
+    const doc = await PDFDocument.create();
+    doc.addPage(size).drawText('Hello', { x: 40, y: 40, size: 40 });
+    await page.goto('/');
+    await choose(page, pdfFile('A_file_with_quite_a_long_name_in_it.pdf', Buffer.from(await doc.save())));
+    const picture = page.getByRole('img', { name: 'Its first page' });
+    await expect.poll(async () => { const { width, height } = await picture.boundingBox(); return Math.abs(width / height - size[0] / size[1]); }).toBeLessThan(0.03);
+    const [panel, buttons, view, sheet] = await Promise.all(['.pick-file', '.jobs', '.pick-view', '.pick-page'].map((name) => page.locator(name).boundingBox()));
+    expect(Math.abs(panel.y - buttons.y)).toBeLessThan(1.5);
+    expect(Math.abs(panel.y + panel.height - buttons.y - buttons.height)).toBeLessThan(1.5);
+    expect(Math.abs(view.y + view.height / 2 - sheet.y - sheet.height / 2)).toBeLessThan(1.5);
+    expect(sheet.height).toBeLessThanOrEqual(view.height + 1);
+  }
 });
 
 test('a locked PDF says so, and a broken one is refused before a tool is picked', async ({ page }) => {

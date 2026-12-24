@@ -23,6 +23,8 @@ Eight PDF tools that run in your browser. Your files are never uploaded, because
 
 PDFs locked with a password can be used once you type the password. It stays on your device.
 
+There is no size limit in the app, only the memory of your device. Every tool has been tried on a computer with PDFs of 60 MB, and most of them with 5,000 pages.
+
 ### What it does not do
 
 - Edit the words inside a PDF
