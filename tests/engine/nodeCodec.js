@@ -1,9 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { fileURLToPath } from 'node:url';
+import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas';
 import * as decoder from '@jsquash/jpeg/decode.js';
 import * as encoder from '@jsquash/jpeg/encode.js';
 import { makeCodec } from '../../src/engine/codec.js';
 import { imageKind } from '../../src/engine/images.js';
+
+// A font that comes with pdf.js, so the tests do not depend on the fonts of the computer they run on.
+GlobalFonts.registerFromPath(fileURLToPath(new URL('../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf', import.meta.url)), 'Helvetica');
 
 const compile = async (path) =>
   WebAssembly.compile(await readFile(new URL(`../../node_modules/@jsquash/jpeg/codec/${path}`, import.meta.url)));
