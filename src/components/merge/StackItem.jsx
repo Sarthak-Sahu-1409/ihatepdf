@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, GripVertical, Lock, X } from 'lucide-react';
-import { PageImage, PasswordForm, RestrictedNotice } from '../kit';
+import { FileName, PageImage, PasswordForm, RestrictedNotice } from '../kit';
 import { plural } from '../../lib/files';
 
 const icon = { size: 18, strokeWidth: 1.75, 'aria-hidden': true };
@@ -72,7 +72,7 @@ export function StackItem({ item, index, count, asking, reorder, busy, onStep, o
       </div>
       <div className="stack-text">
         <p className="m-0 line-clamp-2 break-words font-medium leading-5" title={name}>
-          {name}
+          <FileName>{name}</FileName>
         </p>
         <p className="m-0 mt-0.5 text-[13px] leading-5 tabular-nums text-mat-text">{countLine(item)}</p>
       </div>

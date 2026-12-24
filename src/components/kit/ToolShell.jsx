@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { LayoutGrid } from 'lucide-react';
 import { useKeptFocus } from '../../hooks/useKeptFocus';
 import { useSinglePress } from '../../hooks/useSinglePress';
 import { toolById } from '../../lib/tools';
@@ -28,8 +28,8 @@ export function ToolShell({ tool, lede, children, panel, action, stageRef, stage
   return (
     <main id="main" ref={root} tabIndex={-1} className="tool outline-none" {...keptFocus}>
       <div className="tool-head">
-        <Link to="/" className="btn btn-quiet -ml-3 mb-1 px-3">
-          <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
+        <Link to="/" className="btn btn-plain mb-3 px-3">
+          <LayoutGrid size={18} strokeWidth={1.75} aria-hidden="true" />
           All tools
         </Link>
         <h1 className="m-0 text-[26px] leading-8">{title}</h1>

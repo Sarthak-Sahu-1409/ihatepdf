@@ -13,7 +13,7 @@
 }
 
 .sign-sheet {
-  width: min(100cqw, max(280px, 100svh - 260px) * var(--ratio));
+  width: min(100cqw, max(280px, 100svh - 260px - var(--bar)) * var(--ratio));
   aspect-ratio: var(--ratio);
   margin-inline: auto;
 }

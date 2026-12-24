@@ -1,40 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Download } from 'lucide-react';
+import { ArrowRight, Download } from 'lucide-react';
 import { TOOLS } from '../../lib/tools';
 import { formatBytes, plural, saveBlob, zipFiles } from '../../lib/files';
+import { useGlance } from '../../hooks/useGlance';
 import { useResultStep } from '../../hooks/useResultStep';
 import { handOff } from '../../lib/handoff';
 import { keepResult } from '../../lib/keptResults';
-import { openForViewing } from '../../lib/pdfjs';
 import { explain } from '../../lib/messages';
+import { FileName } from './FileName';
 import { ErrorNotice } from './Notices';
 import { PageImage } from './PageSheet';
 import { ToolShell } from './ToolShell';
 
 /** One page of the finished PDF, on top of the rest of its pages. */
 function FinishedPdf({ blob, page }) {
-  const [doc, setDoc] = useState(null);
-
-  useEffect(() => {
-    let opened = null;
-    let gone = false;
-    (async () => {
-      try {
-        const { doc: d } = await openForViewing(new Uint8Array(await blob.arrayBuffer()));
-        if (gone) return d.loadingTask.destroy();
-        opened = d;
-        setDoc(d);
-      } catch {
-        // The picture is a courtesy. The file is still there to download.
-      }
-    })();
-    return () => {
-      gone = true;
-      opened?.loadingTask.destroy();
-    };
-  }, [blob]);
-
+  const { doc } = useGlance(blob);
   const under = Math.min((doc?.numPages ?? 1) - 1, 2);
   return (
     <div className="relative mb-2 mr-2 w-[min(46vw,260px)] flex-none">
@@ -53,7 +34,7 @@ function FileRows({ files }) {
     <ul className="sheet m-0 max-h-[52dvh] list-none overflow-y-auto p-0">
       {files.map((f, i) => (
         <li key={`${f.name}-${i}`} className="flex min-h-14 items-center justify-between gap-3 border-b border-line pl-4 pr-1 last:border-0">
-          <span className="min-w-0 flex-1 py-2 wrap-anywhere">{f.name}</span>
+          <span className="min-w-0 flex-1 py-2 wrap-anywhere"><FileName>{f.name}</FileName></span>
           <span className="flex-none text-[13px] tabular-nums text-ink-3">{formatBytes(f.blob.size)}</span>
           <button type="button" className="btn btn-quiet btn-icon" aria-label={`Download ${f.name}`} onClick={() => saveBlob(f.blob, f.name)}>
             <Download size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -81,7 +62,7 @@ export function ResultStage({ title, detail, files, page = 1, children }) {
         {title}
       </h2>
       {detail && <p className="m-0 mt-1 text-[17px] leading-6 text-mat-text">{detail}</p>}
-      {single && <p className="m-0 mt-4 font-medium wrap-anywhere">{files[0].name}</p>}
+      {single && <p className="m-0 mt-4 font-medium wrap-anywhere"><FileName>{files[0].name}</FileName></p>}
     </div>
   );
 
@@ -148,12 +129,12 @@ function ResultButtons({ files, zipName = 'pages.zip', onBack, onReset, onDownlo
       )}
       <div className="flex gap-2">
         {onBack && (
-          <button type="button" className="btn btn-quiet flex-1" onClick={onBack}>
+          <button type="button" className="btn btn-plain flex-1" onClick={onBack}>
             Make changes
           </button>
         )}
         {resetLabel && (
-          <button type="button" className="btn btn-quiet flex-1" onClick={onReset}>
+          <button type="button" className="btn btn-plain flex-1" onClick={onReset}>
             {resetLabel}
           </button>
         )}
@@ -191,11 +172,12 @@ export function NextTools({ current, files }) {
       <h2 className="m-0 mb-2 text-[15px] leading-6" style={{ fontStretch: '100%' }}>
         Not done with it?
       </h2>
-      <ul className="m-0 list-none p-0">
+      <ul className="next-tools">
         {TOOLS.filter((t) => t.takes === 'pdf' && t.id !== current).map((t) => (
-          <li key={t.id} className="border-t border-line last:border-b">
-            <button type="button" className="flex min-h-11 w-full items-center text-left hover:underline hover:underline-offset-4" onClick={() => send(t.path)}>
+          <li key={t.id}>
+            <button type="button" onClick={() => send(t.path)}>
               {NEXT[t.id]}
+              <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </li>
         ))}

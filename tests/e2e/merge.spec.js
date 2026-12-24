@@ -1,6 +1,6 @@
 import { PDFDocument, PDFName, degrees } from '@cantoo/pdf-lib';
 import { expect, test } from '@playwright/test';
-import { choose, download, expectNoSidewaysScroll, openPdf, pdfFile, watchErrors } from './helpers.js';
+import { choose, download, expectNoSidewaysScroll, makePdf, openPdf, pdfFile, watchErrors } from './helpers.js';
 
 /** A PDF whose pages can be told apart by their width: start + 1, start + 2 and so on. */
 async function marked(start, pages, { rotate = 0, encrypt } = {}) {
@@ -203,4 +203,26 @@ test('a file with editing limits far down the list is brought into view', async 
   const limited = await marked(500, 1, { encrypt: { userPassword: '', ownerPassword: 'owner', permissions: { modifying: false } } });
   await open(page, [...files, pdfFile('limited.pdf', limited)]);
   await expect(page.getByRole('alertdialog')).toBeInViewport();
+});
+
+test('the button for another PDF sits right after the last one, whatever the shape of the pages', async ({ page }) => {
+  const wide = await PDFDocument.create();
+  wide.addPage([960, 540]);
+  await page.goto('/merge');
+  await choose(page, pdfFile('slides.pdf', Buffer.from(await wide.save())));
+  const add = page.locator('.stack-add label');
+  const inside = async () => {
+    const [button, mat, last] = await Promise.all([add, page.locator('.tool-stage'), page.locator('.stack').last()].map((el) => el.boundingBox()));
+    expect(button.y).toBeGreaterThanOrEqual(mat.y);
+    expect(button.x).toBeGreaterThanOrEqual(mat.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(mat.x + mat.width);
+    expect(button.x >= last.x + last.width || button.y >= last.y + last.height).toBe(true);
+  };
+  await expect(page.getByRole('button', { name: 'Choose pages of slides.pdf' })).toHaveCount(0);
+  await expect(page.locator('.stack img')).toBeVisible();
+  await inside();
+  await page.getByLabel('Add another PDF').setInputFiles(pdfFile('letter.pdf', await makePdf({ pages: 2 })));
+  await expect(page.locator('.stack img')).toHaveCount(2);
+  await inside();
+  await expect(page.getByRole('list', { name: /^Files, in the order/ }).getByRole('listitem')).toHaveCount(2);
 });

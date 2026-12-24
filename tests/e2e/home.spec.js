@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { png } from '../fixtures/images.js';
 import { createCanvas } from '@napi-rs/canvas';
+import { lockedPdf } from '../fixtures/pdfs.js';
 import { choose, expectNoSidewaysScroll, makePdf, pdfFile, watchErrors } from './helpers.js';
 
 const TOOLS = ['merge', 'split', 'compress', 'rotate', 'sign', 'watermark', 'pdf-to-jpg', 'jpg-to-pdf'];
 const picture = (name) => ({ name, mimeType: 'image/png', buffer: Buffer.from(png(createCanvas(60, 40))) });
 const notes = { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') };
-const asked = (page) => page.getByRole('heading', { level: 1, name: 'What should happen to it?' });
+const asked = (page) => page.getByRole('heading', { level: 1, name: 'What do you want to do with it?' });
 
 /** Drop files the way a desktop does. `over` runs while they hang above the page. */
 async function drop(page, files, over = async () => {}) {
@@ -27,19 +28,48 @@ test('one PDF can be chosen, taken off again, and given to a tool', async ({ pag
   await page.goto('/');
   await choose(page, pdfFile('letter.pdf', await makePdf({ pages: 2 })));
   await expect(asked(page)).toBeVisible();
-  await expect(page.getByText('letter.pdf is on the mat')).toBeVisible();
+  await expect(asked(page)).toBeFocused();
+  await expect(page.getByText(/^2.pages, .*KB$/)).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Its first page' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Choose a tool' }).getByRole('link')).toHaveCount(7); // JPG to PDF takes no PDF
+  await expectNoSidewaysScroll(page);
 
-  await page.getByRole('button', { name: 'Take it off the mat' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Fix the PDF/ })).toBeVisible();
   await page.locator('main a[href="/watermark"]').click();
   await expect(page.getByText('Drop a PDF here')).toBeVisible(); // it does not come back
 
   await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: /^Fix the PDF/ })).toBeVisible();
   await choose(page, pdfFile('letter.pdf', await makePdf({ pages: 2 })));
   await page.locator('main a[href="/watermark"]').click();
   await expect(page.getByText('letter.pdf', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Stamp 2.pages$/ })).toBeVisible();
+
+  // Back asks again, with the PDF still there, and one more leads to the start.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(asked(page)).toBeVisible();
+  await page.getByRole('link', { name: 'Privacy' }).or(page.locator('main a[href="/split"]')).first().click();
+  await page.goBack();
+  await expect(asked(page)).toBeVisible();
+  await choose(page, pdfFile('other.pdf', await makePdf({ pages: 1 })));
+  await expect(page.getByText('other.pdf')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: /^Fix the PDF/ })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('a locked PDF says so, and a broken one is refused before a tool is picked', async ({ page }) => {
+  await page.goto('/');
+  await choose(page, pdfFile('locked.pdf', Buffer.from(await lockedPdf({ user: 'secret' }))));
+  await expect(page.getByText(/Locked, so the tool will ask for its password/)).toBeVisible();
+  await page.locator('main a[href="/rotate"]').click();
+  await expect(page.getByLabel('Password')).toBeVisible();
+  await page.goBack();
+  await expect(asked(page)).toBeVisible();
+  await choose(page, pdfFile('broken.pdf', Buffer.from('%PDF-1.4\nnot really')));
+  await expect(page.getByRole('alert')).toContainText('This PDF could not be read');
+  await expect(page.getByRole('navigation', { name: 'Choose a tool' })).toHaveCount(0);
 });
 
 test('several PDFs go to Merge and pictures go to JPG to PDF, all of them and in order', async ({ page }) => {
@@ -109,10 +139,10 @@ test('the bar does not repeat the tools, the name has no line, and every link le
   );
   expect(lines.filter((value) => !['none', '0px', 'normal'].includes(value))).toEqual([]);
 
-  for (const link of await page.locator('header a[href^="#"]').all()) {
-    await expect(page.locator(await link.getAttribute('href'))).toHaveCount(1);
+  for (const link of await page.locator('header a[href*="#"]:not([href="#main"])').all()) {
+    await expect(page.locator((await link.getAttribute('href')).replace(/^.*#/, '#'))).toHaveCount(1);
   }
-  await expect(page.getByRole('link', { name: 'Source code' })).toHaveAttribute('href', /^https:\/\/github\.com\//);
+  await expect(page.locator('a[href^="http"]')).toHaveCount(0); // nothing leads out of the app
 });
 
 for (const id of TOOLS) {

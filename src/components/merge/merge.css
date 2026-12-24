@@ -101,8 +101,8 @@
   rotate: 90deg;
 }
 
-.stack-ghost {
-  display: none;
+.stack-add > * {
+  width: 100%;
 }
 
 @media (min-width: 640px) {
@@ -112,16 +112,13 @@
   }
 
   .stack {
-    grid-template: "number grip" 44px "pile pile" 1fr "text text" auto "tools tools" auto / 1fr 44px;
+    grid-template: "number grip" 44px "pile pile" auto "text text" auto "tools tools" auto / 1fr 44px;
+    align-content: start;
     align-items: center;
   }
 
   .stack-grip {
     margin: 0 -6px 0 0;
-  }
-
-  .stack-pile {
-    align-self: end;
   }
 
   .stack-pile .sheet {
@@ -147,9 +144,13 @@
     align-content: start;
   }
 
-  .stack-ghost {
-    display: grid;
-    grid-template-rows: 44px 1fr;
+  /* Next to the last file, level with its page. */
+  .stack-add {
+    padding-top: 44px;
+  }
+
+  .stack-add label {
+    min-height: 120px;
   }
 }
 
@@ -171,7 +172,7 @@
 /* Stays in reach while a long file scrolls under it. */
 .mat-bar {
   position: sticky;
-  top: 0;
+  top: var(--bar);
   z-index: 4;
   display: flex;
   flex-wrap: wrap;

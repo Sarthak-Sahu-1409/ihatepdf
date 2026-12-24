@@ -190,10 +190,6 @@ export default function MergePDF() {
                   : `From ${plural(merging.length, 'PDF')}${merging.length > 1 ? ', in the order on the mat' : ''}`}
             </p>
           </div>
-          <FilePicker many onFiles={addFiles} disabled={busy}>
-            <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
-            Add PDFs
-          </FilePicker>
           {skipped.length > 0 && (
             <Notice kind="warn" title={`${names(skipped)} will be skipped`}>
               No pages are picked in {skipped.length === 1 ? 'it' : 'them'}. Open Pages to pick some.
@@ -242,12 +238,12 @@ export default function MergePDF() {
               onAccept={accept}
             />
           ))}
-          {items.length === 1 && (
-            <li className="stack-ghost" aria-hidden="true">
-              <span className="stack-number text-mat-text">2</span>
-              <span className="grid aspect-[1/1.414] place-items-center self-end border-2 border-dashed border-white/50 p-4 text-center text-mat-text">Drop the next one here</span>
-            </li>
-          )}
+          <li role="none" className="stack-add">
+            <FilePicker many onFiles={addFiles} disabled={busy} className="btn btn-onmat">
+              <Plus size={18} strokeWidth={1.75} aria-hidden="true" />
+              Add another PDF
+            </FilePicker>
+          </li>
         </ol>
       )}
     </ToolShell>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { barHeight } from '../../lib/bar';
 
 const EDGE = 72; // px from the edge of the screen where dragging starts to scroll
 const SLACK = 6; // px a press may wander before it counts as a drag
@@ -24,7 +25,7 @@ function scrollArea(list) {
     return { target: stage, top: box.top, bottom: box.bottom };
   }
   const covered = document.querySelector('.tool-action')?.offsetHeight ?? 0;
-  return { target: document.scrollingElement, top: 0, bottom: window.innerHeight - covered };
+  return { target: document.scrollingElement, top: barHeight(), bottom: window.innerHeight - covered };
 }
 
 /**

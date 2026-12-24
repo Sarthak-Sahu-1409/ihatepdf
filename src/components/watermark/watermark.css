@@ -25,13 +25,13 @@
 @media (max-width: 899px) and (min-height: 600px) {
   .stamp-stage {
     position: sticky;
-    top: 0;
+    top: var(--bar);
     z-index: 4;
     align-self: start;
   }
 
   /* What takes the focus must not end up behind it. */
   html:has(.stamp-stage) {
-    scroll-padding-top: calc(max(180px, 34dvh) + 136px);
+    scroll-padding-top: calc(max(180px, 34dvh) + 136px + var(--bar));
   }
 }

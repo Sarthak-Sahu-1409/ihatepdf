@@ -41,13 +41,15 @@ function ToolPage({ tool }) {
   return <Page />;
 }
 
-function ScrollToTop() {
-  const { pathname } = useLocation();
+/** A new page starts at the top, a link such as /#privacy at that part of the page. */
+function ScrollToPlace() {
+  const { pathname, hash, key } = useLocation();
   useEffect(() => {
-    const part = window.location.hash.length > 1 && document.getElementById(window.location.hash.slice(1));
-    if (part) part.scrollIntoView();
-    else window.scrollTo(0, 0); // returns a promise in newer browsers, so it must not be the effect’s return value
+    window.scrollTo(0, 0); // returns a promise in newer browsers, so it must not be the effect’s return value
   }, [pathname]);
+  useEffect(() => {
+    if (hash.length > 1) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, key]);
   return null;
 }
 
@@ -61,10 +63,10 @@ function NotFound() {
   }, []);
   return (
     <main id="main" className="mat grid min-h-[calc(100dvh-57px)] place-items-center p-6">
-      <div className="sheet flex aspect-[1/1.3] w-full max-w-[300px] flex-col justify-end p-6">
+      <div className="sheet drop-sheet max-w-[340px]">
         <h1 className="m-0 text-[26px] leading-8">This page is missing</h1>
         <p className="mb-5 mt-2 text-ink-2">The address may be mistyped, or the page has moved.</p>
-        <Link to="/" className="btn btn-main">
+        <Link to="/" className="btn btn-main w-full">
           See all tools
         </Link>
       </div>
@@ -75,7 +77,7 @@ function NotFound() {
 function Shell() {
   return (
     <>
-      <ScrollToTop />
+      <ScrollToPlace />
       {/* Outside the routes, so it stays put, open menu included, while a page loads. */}
       <TopBar />
       <Suspense fallback={<Loading />}>
@@ -96,10 +98,10 @@ function Shell() {
 function Broken() {
   return (
     <main id="main" className="mat grid min-h-dvh place-items-center p-6">
-      <div className="sheet flex aspect-[1/1.3] w-full max-w-[300px] flex-col justify-end p-6">
+      <div className="sheet drop-sheet max-w-[340px]">
         <h1 className="m-0 text-[26px] leading-8">Something broke here</h1>
         <p className="mb-5 mt-2 text-ink-2">Your original files have not been changed. Reload the page to start again.</p>
-        <button type="button" className="btn btn-main" onClick={() => window.location.reload()}>
+        <button type="button" className="btn btn-main w-full" onClick={() => window.location.reload()}>
           Reload
         </button>
       </div>

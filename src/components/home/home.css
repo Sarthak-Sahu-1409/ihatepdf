@@ -105,26 +105,17 @@
   max-width: 168px;
 }
 
-/* This tool cannot take the file that lies on the mat. */
-.tile-off {
-  pointer-events: none;
-}
-
-.tile-off svg {
-  opacity: 0.35;
-}
-
-.tile .paper {
+:is(.tile, .job) .paper {
   filter: drop-shadow(0 1px 0.6px rgb(6 26 20 / 0.3)) drop-shadow(0 4px 5px rgb(6 26 20 / 0.22));
 }
 
-.tile [class^="t-"] {
+:is(.tile, .job) [class^="t-"] {
   transform-box: fill-box;
   transform-origin: center;
   transition: transform 300ms var(--ease-out);
 }
 
-.tile .t-compress {
+:is(.tile, .job) .t-compress {
   transform-origin: 0% 100%;
   transform: scale(0.7);
 }
@@ -133,27 +124,27 @@
   transform: rotate(90deg) scale(0.92);
 }
 
-.tile:is(:hover, :focus-visible) .t-merge-back {
+:is(.tile, .job):is(:hover, :focus-visible) .t-merge-back {
   transform: translate(9px, 2px) rotate(7deg);
 }
 
-.tile:is(:hover, :focus-visible) .t-split-top {
+:is(.tile, .job):is(:hover, :focus-visible) .t-split-top {
   transform: translateY(-5px);
 }
 
-.tile:is(:hover, :focus-visible) .t-split-bottom {
+:is(.tile, .job):is(:hover, :focus-visible) .t-split-bottom {
   transform: translateY(5px);
 }
 
-.tile:is(:hover, :focus-visible) .t-split-knife {
+:is(.tile, .job):is(:hover, :focus-visible) .t-split-knife {
   transform: translateX(-44px);
 }
 
-.tile:is(:hover, :focus-visible) .t-compress {
+:is(.tile, .job):is(:hover, :focus-visible) .t-compress {
   transform: scale(0.48);
 }
 
-.tile:is(:hover, :focus-visible) .t-rotate {
+:is(.tile, .job):is(:hover, :focus-visible) .t-rotate {
   transform: rotate(0deg) scale(1);
 }
 
@@ -162,7 +153,7 @@
   stroke-dashoffset: 0;
 }
 
-.tile:is(:hover, :focus-visible) .t-sign {
+:is(.tile, .job):is(:hover, :focus-visible) .t-sign {
   animation: write 700ms var(--ease-out);
 }
 
@@ -172,7 +163,7 @@
   }
 }
 
-.tile:is(:hover, :focus-visible) .t-stamp {
+:is(.tile, .job):is(:hover, :focus-visible) .t-stamp {
   animation: press 260ms var(--ease-out);
 }
 
@@ -183,10 +174,120 @@
   }
 }
 
-.tile:is(:hover, :focus-visible) .t-photo-out {
+:is(.tile, .job):is(:hover, :focus-visible) .t-photo-out {
   transform: translate(8px, 6px) rotate(3deg);
 }
 
-.tile:is(:hover, :focus-visible) .t-photo-in {
+:is(.tile, .job):is(:hover, :focus-visible) .t-photo-in {
   transform: translateY(-6px);
+}
+
+/* ── The second step: a PDF is chosen, what now? ─────────── */
+.pick {
+  position: relative;
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  max-width: 1160px;
+  margin: auto;
+  padding: 56px 20px 32px;
+}
+
+.pick-title {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 44px);
+  line-height: 1.1;
+  outline: none;
+}
+
+.pick-file {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.jobs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.job {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  overflow: hidden;
+  border: 2px solid var(--color-paper);
+  border-radius: var(--radius-control);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.job:is(:hover, :focus-visible) {
+  border-color: var(--color-knife);
+  background: #fdf7df;
+}
+
+.job-picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  width: 64px;
+  overflow: hidden;
+  background: var(--color-mat-deep);
+}
+
+.job-picture svg {
+  width: 34px;
+}
+
+@media (min-width: 640px) {
+  .pick {
+    padding: 72px 48px 48px;
+  }
+
+  .jobs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .job {
+    min-height: 76px;
+  }
+
+  .job-picture {
+    width: 76px;
+  }
+
+  .job-picture svg {
+    width: 40px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .pick {
+    grid-template: "file title" auto "file jobs" 1fr / 220px minmax(0, 1fr);
+    gap: 28px 56px;
+  }
+
+  .pick-title {
+    grid-area: title;
+  }
+
+  .pick-file {
+    grid-area: file;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .pick-jobs {
+    grid-area: jobs;
+  }
 }

@@ -9,6 +9,7 @@ import { SignatureMaker } from '../components/sign/SignatureMaker';
 import { SigningPage } from '../components/sign/SigningPage';
 import { useDraft } from '../components/sign/useDraft';
 import { usePdf } from '../hooks/usePdf';
+import { barHeight } from '../lib/bar';
 import { useEngine } from '../hooks/useEngine';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { baseName, formatBytes, plural } from '../lib/files';
@@ -89,7 +90,7 @@ export default function SignPDF() {
   const showPage = () => {
     if (window.matchMedia('(min-width: 900px)').matches) return;
     const { top, bottom } = sheet.current.getBoundingClientRect();
-    if (top < 0 || bottom > window.innerHeight - 140) scrollTo(stage.current);
+    if (top < barHeight() || bottom > window.innerHeight - 140) scrollTo(stage.current);
   };
 
   const place = async (existing) => {

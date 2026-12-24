@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUp } from 'lucide-react';
 import { FilePicker, Notice } from '../components/kit';
 import { useFileDrop } from '../hooks/useFileDrop';
 import { useKeptFocus } from '../hooks/useKeptFocus';
+import { PickJob } from '../components/home/PickJob';
 import { ToolSheet } from '../components/home/ToolSheet';
+import { chosenFile, keepChosen } from '../lib/chosen';
 import { TOOLS, toolById } from '../lib/tools';
 import { isImage, isPdf } from '../lib/files';
 import { handOff } from '../lib/handoff';
@@ -30,8 +32,8 @@ const FACTS = [
 ];
 
 const STEPS = [
-  ['Put it on the mat', 'Drop in a PDF or a photo. Locked ones will ask for their password.'],
-  ['Do the one thing', 'Each tool does a single job and shows your real pages while you do it.'],
+  ['Choose your file', 'A PDF or a photo, from this device. Locked PDFs will ask for their password.'],
+  ['Pick what to do with it', 'Each tool does a single job and shows your real pages while you do it.'],
   ['Download and leave', 'You get a new file. The original stays exactly as it was.'],
 ];
 
@@ -45,7 +47,7 @@ function LeftOut({ files, withPdf }) {
   const names = listed.format(files.length > 3 ? [...files.slice(0, 3).map((f) => f.name), `${files.length - 3} more`] : files.map((f) => f.name));
   return (
     <Notice kind={withPdf ? 'warn' : 'error'} title={withPdf ? `${names} ${files.length === 1 ? 'was' : 'were'} left out` : `${names} cannot be opened here`}>
-      {images ? 'Only the PDF is on the mat. To put pictures in it, make them a PDF with JPG to PDF, then use Merge.' : 'Use a PDF, JPG, PNG or WebP.'}
+      {images ? 'Only the PDF was opened. To put pictures in it, make them a PDF with JPG to PDF, then use Merge.' : 'Use a PDF, JPG, PNG or WebP.'}
     </Notice>
   );
 }
@@ -70,8 +72,9 @@ function Mat() {
 
 export default function Home() {
   const navigate = useNavigate();
-  const [file, setFile] = useState(null);
-  const [left, setLeft] = useState([]); // files from the last drop that found no place
+  const { state } = useLocation();
+  const file = chosenFile(state?.chosen);
+  const [left, setLeft] = useState({ files: [] }); // what found no place in the last drop, and with which PDF that was
   const root = useRef(null);
   const keptFocus = useKeptFocus(root);
 
@@ -88,93 +91,64 @@ export default function Home() {
       navigate(pdfs.length ? '/merge' : '/jpg-to-pdf');
       return;
     }
-    if (pdfs.length) setFile(pdfs[0]);
-    setLeft(files.filter((f) => f !== pdfs[0]));
+    if (pdfs.length) navigate('/', { state: { chosen: keepChosen(pdfs[0]) }, replace: file !== null });
+    setLeft({ files: files.filter((f) => f !== pdfs[0]), pdf: pdfs[0] ?? file });
   };
   const { over, dropProps } = useFileDrop(take);
+  const leftOut = left.files.length > 0 && left.pdf === file && <LeftOut files={left.files} withPdf={file !== null} />;
 
   return (
     <>
       <main id="main" ref={root} tabIndex={-1} className="outline-none" {...keptFocus}>
         <section className="hero mat" {...dropProps} aria-label="Start">
           <Mat />
-          <div className="relative px-5 pt-16 sm:px-12 sm:pt-20">
-            <div aria-live="polite">
-              {over ? (
-                <h1 className="hero-headline m-0">Let go.</h1>
-              ) : file ? (
-                <>
-                  <h1 className="m-0 max-w-[18ch] break-words text-[clamp(30px,4.2vw,56px)] leading-[1.05]">What should happen to it?</h1>
-                  <p className="m-0 mt-4 max-w-[60ch] break-words text-[18px] leading-7 text-mat-text">
-                    {file.name} is on the mat. Pick a tool below.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <h1 className="hero-headline m-0">
-                    Fix the PDF.
-                    <br />
-                    Close the tab.
-                  </h1>
-                  <p className="m-0 mt-6 max-w-[46ch] text-[18px] leading-7 text-mat-text">
-                    Eight tools that merge, split, shrink, turn, sign, stamp and convert. Your files are never uploaded, because there is nowhere to upload them to.
-                  </p>
-                </>
-              )}
-            </div>
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-              {file ? (
-                <button
-                  type="button"
-                  className="btn btn-onmat"
-                  onClick={() => {
-                    setFile(null);
-                    setLeft([]);
-                  }}
-                >
-                  Take it off the mat
-                </button>
-              ) : (
-                <>
+          {file ? (
+            <PickJob file={file} over={over} onFiles={take}>
+              {leftOut && <div className="mb-4">{leftOut}</div>}
+            </PickJob>
+          ) : (
+            <>
+              <div className="relative px-5 pt-16 sm:px-12">
+                <div aria-live="polite">
+                  {over ? (
+                    <h1 className="hero-headline m-0">Let go.</h1>
+                  ) : (
+                    <>
+                      <h1 className="hero-headline m-0">
+                        Fix the PDF.
+                        <br />
+                        Close the tab.
+                      </h1>
+                      <p className="m-0 mt-6 max-w-[46ch] text-[18px] leading-7 text-mat-text">
+                        Eight tools that merge, split, shrink, turn, sign, stamp and convert. Your files are never uploaded, because there is nowhere to upload them to.
+                      </p>
+                    </>
+                  )}
+                </div>
+                <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
                   <FilePicker onFiles={take} many className="btn btn-main" data-choose>
                     Choose a PDF
                   </FilePicker>
-                  <p className="m-0 hidden text-mat-text sm:block">or drop it anywhere on the mat</p>
-                </>
-              )}
-            </div>
-            {left.length > 0 && (
-              <div className="mt-6 max-w-[420px]">
-                <LeftOut files={left} withPdf={file !== null} />
+                  <p className="m-0 hidden text-mat-text sm:block">or drop it anywhere on the mat, or start with a tool</p>
+                </div>
+                {leftOut && <div className="mt-6 max-w-[420px]">{leftOut}</div>}
               </div>
-            )}
-          </div>
 
-          <nav aria-label="Choose a tool" className="relative px-5 pb-10 pt-12 sm:px-12">
-            <ul className="tiles m-0 list-none p-0">
-              {TOOLS.map((t) => {
-                const usable = !file || t.takes === 'pdf';
-                const inside = (
-                  <>
-                    <ToolSheet tool={t.id} />
-                    <span className="tile-name">{t.name}</span>
-                    <span className="tile-note">{usable ? NOTES[t.id] : 'Takes pictures, not PDFs'}</span>
-                  </>
-                );
-                return (
-                  <li key={t.id}>
-                    {usable ? (
-                      <Link to={t.path} className="tile" onClick={() => file && handOff([file])}>
-                        {inside}
+              <nav aria-label="Choose a tool" className="relative px-5 pb-8 pt-10 sm:px-12">
+                <ul className="tiles m-0 list-none p-0">
+                  {TOOLS.map((t) => (
+                    <li key={t.id}>
+                      <Link to={t.path} className="tile">
+                        <ToolSheet tool={t.id} />
+                        <span className="tile-name">{t.name}</span>
+                        <span className="tile-note">{NOTES[t.id]}</span>
                       </Link>
-                    ) : (
-                      <span className="tile tile-off">{inside}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </>
+          )}
         </section>
 
         <section className="grid gap-x-16 gap-y-10 px-5 py-10 sm:px-12 sm:py-12 lg:grid-cols-2">
@@ -219,15 +193,10 @@ export default function Home() {
 
       <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-t border-[#c3cac6] px-5 py-3 text-ink-2 sm:px-12">
         <p className="m-0">© {new Date().getFullYear()} IHatePDF. Made by Sarthak, who also hates PDFs.</p>
-        <div className="flex flex-wrap items-center gap-x-2">
-          <a href="https://github.com/Sarthak-Sahu-1409/ihatepdf" className="btn btn-quiet -ml-4 sm:ml-0">
-            Source code
-          </a>
-          <button type="button" className="btn btn-plain" onClick={() => window.scrollTo({ top: 0 })}>
-            <ArrowUp size={18} strokeWidth={1.75} aria-hidden="true" />
-            Back to the tools
-          </button>
-        </div>
+        <button type="button" className="btn btn-plain" onClick={() => window.scrollTo({ top: 0 })}>
+          <ArrowUp size={18} strokeWidth={1.75} aria-hidden="true" />
+          Back to the tools
+        </button>
       </footer>
     </>
   );

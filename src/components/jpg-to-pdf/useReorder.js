@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { barHeight } from '../../lib/bar';
 
 const START = 4; // px a mouse or a finger on the grip moves before the sheet lifts
 const HOLD = 320; // ms a finger rests on the picture itself; anything quicker is a scroll
@@ -90,7 +91,7 @@ export function useReorder({ ids, onMove, disabled }) {
 
     const follow = () => {
       const isPage = scroller === document.scrollingElement;
-      const box = isPage ? { top: 0, bottom: innerHeight - 80 } : scroller.getBoundingClientRect(); // 80: the pinned action bar
+      const box = isPage ? { top: barHeight(), bottom: innerHeight - 80 } : scroller.getBoundingClientRect(); // 80: the pinned action bar
       const pull = Math.max(0, box.top + EDGE - at.y) - Math.max(0, at.y - (box.bottom - EDGE));
       if (pull) scroller.scrollTop -= Math.max(-14, Math.min(14, pull / 4));
       carry.style.transform = `translate(${at.x - start.x}px, ${at.y - start.y + scroller.scrollTop - start.scroll}px)`;

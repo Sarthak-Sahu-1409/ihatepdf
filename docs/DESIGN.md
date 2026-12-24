@@ -32,11 +32,15 @@ One family, Archivo Variable, self-hosted. Headings use its wide cut (`font-stre
 
 ## Shape and space
 
-4px grid. Paper has square corners (2px at most). Controls have an 8px radius. The mat and the panel run edge to edge and are not cards. Do not wrap things in rounded boxes to group them: use space, or a hairline if space is not enough.
+4px grid. Paper has square corners (2px at most). Controls have an 8px radius. The mat and the panel run edge to edge and are not cards. Do not wrap things in rounded boxes to group them: use space, or a hairline if space is not enough. No dashed boxes either: they look like something is missing. A sheet is as tall as what it says.
 
 ## Navigation
 
-Every tool page starts with an "All tools" button, and the bar switches between tools. The landing page already shows the tools, so its bar leads to the rest of that page. A finished file offers "Make changes", a fresh start and the other tools. The Back button of the browser or phone goes from a result to the workspace, never straight out of the tool. After a result went on to the next tool, Back finds that result again.
+Things that lead somewhere look like buttons: they have a border, and the place you are is filled in green. The bar stays at the top while the page scrolls. It has a Back button on every page but the first, and the eight tools, behind a "Tools" button where there is no room for them. Each tool page also has an "All tools" button above its title. No link leads out of the app.
+
+On the home page, choosing a PDF leads to one question, "What do you want to do with it?", with the PDF on one side and one button for each tool that can take it. Back leads from the tool to that question again.
+
+A finished file offers "Make changes", a fresh start and the other tools. The Back button, the app's own or that of the browser or phone, goes from a result to the workspace, never straight out of the tool. After a result went on to the next tool, Back finds that result again.
 
 The main button changes in place: "Merge" becomes "Cancel", then "Merge others". A second press that comes too fast for a person to have read the new words does nothing (`useSinglePress`).
 

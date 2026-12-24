@@ -206,11 +206,9 @@ test('the note about edges that run off looks at every page, not only the one on
   await expect(mainButton(page)).toHaveText('Type the text to stamp');
 });
 
-test('on the home page a tool that cannot take the file says so and is no link', async ({ page }) => {
+test('the home page offers only tools that can take the file', async ({ page }) => {
   await page.goto('/');
   await choose(page, pdfFile('letter.pdf', await makePdf({ pages: 1 })));
-  await expect(page.getByText('Takes pictures, not PDFs')).toBeVisible();
+  await expect(page.locator('main a[href="/pdf-to-jpg"]')).toBeVisible();
   await expect(page.getByRole('link', { name: /JPG to PDF/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Take it off the mat' }).press('Enter');
-  await expect(page.locator('main input[type=file]')).toBeFocused();
 });

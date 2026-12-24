@@ -120,13 +120,55 @@ test('the home page shows each tool once, and its bar leads around the page', as
 test('every tool page leads back to all tools and across to every other tool', async ({ page, isMobile }) => {
   for (const [id, title] of Object.entries(TOOLS)) {
     await page.goto(`/${id}`);
-    if (isMobile) await page.getByRole('button', { name: 'Switch tool' }).click();
+    if (isMobile) await page.getByRole('button', { name: 'Tools', exact: true }).click();
     for (const other of Object.keys(TOOLS)) await expect(page.locator(`header a[href="/${other}"]:visible`)).toHaveCount(1);
     if (isMobile) await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await page.getByRole('link', { name: 'All tools' }).click();
     await expect(page).toHaveURL('/');
   }
+});
+
+test('the Back button is on every page but the first, and stays in reach while the page scrolls', async ({ page }) => {
+  const back = page.getByRole('banner').getByRole('button', { name: 'Back' });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(back).toHaveCount(0);
+
+  // Someone who came in on a tool page goes to the home page, everybody else one step back.
+  await page.goto('/compress');
+  await back.click();
+  await expect(page).toHaveURL('/');
+  await page.locator('main a[href="/split"]').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Split a PDF' })).toBeVisible();
+  await page.mouse.wheel(0, 400);
+  await expect(back).toBeInViewport();
+  await back.click();
+  await expect(page).toHaveURL('/');
+  await page.goto('/nothing-here');
+  await back.click();
+  await expect(page).toHaveURL('/');
+});
+
+test('the Back button leads from a result to the work', async ({ page }) => {
+  await page.goto('/rotate');
+  await choose(page, pdfFile('scan.pdf', await makePdf({ pages: 2 })));
+  await page.getByRole('button', { name: 'Turn page 1 right' }).click();
+  await page.getByRole('button', { name: /^Save 1.turned page$/ }).click();
+  await expect(page.getByRole('heading', { name: /1.page turned/ })).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: /^Save 1.turned page$/ })).toBeVisible();
+});
+
+test('Skip to content does not add a step that Back has to go through', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('main a[href="/rotate"]').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Rotate pages' })).toBeVisible();
+  await page.getByRole('link', { name: 'Skip to content' }).press('Enter');
+  await expect(page.locator('#main')).toBeFocused();
+  await expect(page).toHaveURL('/rotate');
+  await page.goBack();
+  await expect(page).toHaveURL('/');
 });
 
 test('Back goes from a result to the work, and the work is still there', async ({ page }) => {

@@ -27,6 +27,14 @@
   html {
     color-scheme: light;
     -webkit-text-size-adjust: 100%;
+    --bar: 0px; /* how much of the screen the top bar covers while the page scrolls */
+    scroll-padding-top: var(--bar);
+  }
+
+  @media (min-height: 600px) {
+    html {
+      --bar: 57px;
+    }
   }
 
   body {
@@ -232,6 +240,112 @@
   /* Switched off, but it keeps the focus: the arrows of a pager at its first and last page. */
   .btn-icon[aria-disabled="true"] {
     opacity: 0.4;
+  }
+
+  /* ── Getting around ──────────────────────────────────────── */
+  .top-bar {
+    position: relative;
+    z-index: 20;
+  }
+
+  /* Always within reach, except on a screen so low that it would take the room of the work. */
+  @media (min-height: 600px) {
+    .top-bar {
+      position: sticky;
+      top: 0;
+    }
+  }
+
+  /* Places to go to, side by side. */
+  .nav-set {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #a9b2ad;
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    list-style: none;
+  }
+
+  .nav-set li + li {
+    border-left: 1px solid var(--color-line);
+  }
+
+  .nav-set a {
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0 11px;
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 140ms var(--ease-out);
+  }
+
+  .nav-set a:hover {
+    background: var(--color-desk);
+  }
+
+  .nav-set a:focus-visible {
+    outline-offset: -4px;
+    box-shadow: none;
+  }
+
+  .nav-set a[aria-current="page"],
+  .btn-plain[aria-current="page"] {
+    background: var(--color-mat);
+    color: #fff;
+  }
+
+  .nav-set a[aria-current="page"]:focus-visible {
+    outline-color: var(--color-knife);
+  }
+
+  /* What else can be done with a finished file, under each other. */
+  .next-tools {
+    margin: 0;
+    padding: 0;
+    border: 1px solid #a9b2ad;
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    list-style: none;
+  }
+
+  .next-tools li + li {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .next-tools button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px 0 14px;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .next-tools button:hover {
+    background: var(--color-desk);
+  }
+
+  .next-tools button:focus-visible {
+    outline-offset: -4px;
+    box-shadow: none;
+  }
+
+  /* A sheet that says one thing and has one button. */
+  .drop-sheet {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding: 32px 28px 24px;
+    text-align: center;
   }
 
   /* ── Form controls ───────────────────────────────────────── */
