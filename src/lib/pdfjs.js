@@ -36,6 +36,10 @@ const ASSETS = {
   wasmUrl: '/pdfjs/wasm/',
 };
 
+// The browser decodes the photos in a PDF, which is several times faster. Not Safari: it applies colour profiles that a PDF
+// reader has to ignore, and pdfWorker.js cannot switch that off there.
+const isSafari = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
+
 let shared = null; // { worker, users }
 
 /** One worker serves every open PDF. Starting one takes a third of a second, so fifteen files would wait for fifteen. */
@@ -70,7 +74,7 @@ function returnWorkerOnDestroy(task, mine) {
 export async function openForViewing(bytes, password) {
   const lib = await loadPdfjs();
   const mine = borrowWorker(lib);
-  const task = lib.getDocument({ ...ASSETS, data: bytes.slice(), password, verbosity: 0, worker: mine.worker });
+  const task = lib.getDocument({ ...ASSETS, isImageDecoderSupported: !isSafari, data: bytes.slice(), password, verbosity: 0, worker: mine.worker });
   returnWorkerOnDestroy(task, mine);
   try {
     const doc = await task.promise;

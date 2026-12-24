@@ -26,10 +26,9 @@ export function useSinglePress() {
       if (!button || e.detail === 0) return; // 0: from the keyboard, where the focus does not follow the pointer
       const press = { at: e.timeStamp, x: e.clientX, y: e.clientY, says: button.textContent };
       const samePlace = last && Math.hypot(press.x - last.x, press.y - last.y) < 40;
-      // Also with the same words: a slower browser may not have changed them yet.
-      const isRepeat = last && press.at - last.at < 700;
-      const isNew = press.says !== last?.says && press.at - (seen.get(button)?.at ?? 0) < 350;
-      if (samePlace && (isRepeat || isNew)) {
+      const tooSoon = last && (press.at - last.at < 700 || press.at - (seen.get(button)?.at ?? 0) < 350);
+      // A slower browser may not have changed the words yet when the second half of a double click arrives.
+      if (samePlace && tooSoon && (press.says !== last.says || e.detail > 1)) {
         e.preventDefault();
         e.stopPropagation();
         return;
