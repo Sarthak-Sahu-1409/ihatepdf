@@ -61,6 +61,14 @@ docker compose up --build
 
 Then open http://localhost:8080.
 
+## How a change goes live
+
+1. Open a pull request. GitHub Actions lints the code, tests the PDF engine, builds the app, tests that build in a real browser at desktop and phone size, and starts the Docker image. The last line, `check`, is green only if all of that passed. Vercel adds a preview link.
+2. Merge it into `main` once `check` is green. Vercel lints, runs the engine tests and builds once more. If any of that fails, the old version stays online.
+3. GitHub Actions waits for the new version and tries the live site: every tool opens, a PDF is changed and downloaded, and the app works offline. If something is wrong, GitHub sends an email. To go back, use Instant Rollback on the previous deployment in Vercel.
+
+The two workflows are in `.github/workflows`.
+
 ## How it is built
 
 React 19, Vite 7 and Tailwind CSS 4. [pdf.js](https://github.com/mozilla/pdf.js) draws the pages and [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) changes them. [jSquash](https://github.com/jamsinclair/jSquash) (MozJPEG) compresses the pictures.

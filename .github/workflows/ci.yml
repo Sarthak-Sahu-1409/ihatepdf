@@ -1,21 +1,107 @@
+# Checks every pull request, and main after a merge. "check" at the end is green only if everything else is.
 name: CI
+
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  code:
+    name: Lint and engine tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  # The same build is tested in four parts at once.
+  browser:
+    name: Browser tests ${{ matrix.part }}/4
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
+      # To see what went wrong: npx playwright show-trace <trace.zip>
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: failed-tests-${{ matrix.part }}
+          path: test-results
+          retention-days: 7
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag ihatepdf .
+      - run: docker run --detach --publish 8080:80 ihatepdf
+      - name: The pages and the decoders are served
+        run: |
+          for path in / /sign /version.txt /pdfjs/wasm/openjpeg.wasm; do
+            curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors --output /dev/null "http://localhost:8080$path"
+            echo "$path is there"
+          done
+
+  # The one check that a merge into main has to wait for.
+  check:
+    name: check
+    if: always()
+    needs: [code, build, browser, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Everything passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          [ '${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}' = 'false' ]

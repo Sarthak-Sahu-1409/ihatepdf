@@ -35,11 +35,18 @@ function pdfjsAssets() {
   };
 }
 
+/** /version.txt says which commit is online, so the pipeline can tell that a release has arrived. */
+function versionFile() {
+  const source = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? 'local';
+  return { name: 'version-file', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.txt', source }); } };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     pdfjsAssets(),
+    versionFile(),
     VitePWA({
       // 'prompt': a new version waits until the person agrees, so a deploy never reloads the page mid-task.
       registerType: 'prompt',
