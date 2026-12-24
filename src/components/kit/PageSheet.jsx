@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import { renderPage } from '../../lib/pdfjs';
+import { renderPage, shapeOf } from '../../lib/pdfjs';
 
 /* Pages are drawn a few at a time, and only once they are near the screen, so a 500-page file stays usable. */
 const queue = [];
@@ -87,7 +87,7 @@ export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio, wai
   }, [near, doc, pageNumber, width, onRatio]);
 
   return (
-    <span ref={box} className="block w-full overflow-hidden bg-paper" style={{ aspectRatio: picture?.ratio ?? 1 / 1.414 }}>
+    <span ref={box} className="block w-full overflow-hidden bg-paper" style={{ aspectRatio: picture?.ratio ?? shapeOf(doc, pageNumber) }}>
       {picture && <img src={picture.url} alt={alt} draggable="false" className="block h-full w-full" />}
       {!picture && !failed && waiting}
       {failed && <span className="grid h-full place-items-center p-2 text-center text-xs text-ink-3">No preview for this page</span>}
@@ -103,7 +103,7 @@ export function PageImage({ doc, pageNumber, width = 160, alt = '', onRatio, wai
 export function PageSheet({ doc, pageNumber, width = 160, selected, dimmed, turn = 0, onToggle, label, children }) {
   const blank = useRef(null);
   const [near, setNear] = useState(pageNumber <= AT_ONCE);
-  const [ratio, setRatio] = useState(1 / 1.414);
+  const [ratio, setRatio] = useState(() => shapeOf(doc, pageNumber));
   useEffect(() => (near ? undefined : whenNear(blank.current, () => setNear(true))), [near]);
   if (!near) {
     return (

@@ -40,6 +40,28 @@ const ASSETS = {
 // reader has to ignore, and pdfWorker.js cannot switch that off there.
 const isSafari = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
 
+const shapes = new WeakMap(); // doc → width divided by height, of its first pages
+const MEASURED = 100; // looking up every page of a book would hold up the work
+
+/** Without the shapes, sheets would change height once their picture arrives, and move away from under the pointer. */
+async function measure(doc) {
+  const shape = async (_, i) => {
+    try {
+      const { width, height } = (await doc.getPage(i + 1)).getViewport({ scale: 1 });
+      return width / height;
+    } catch {
+      return undefined; // an unreadable page shows its own message where it is drawn
+    }
+  };
+  shapes.set(doc, await Promise.all(Array.from({ length: Math.min(doc.numPages, MEASURED) }, shape)));
+}
+
+/** Width divided by height of a page, before it is drawn. Pages far down are taken to be like the first. */
+export function shapeOf(doc, pageNumber) {
+  const known = shapes.get(doc);
+  return known?.[pageNumber - 1] ?? known?.[0] ?? 1 / 1.414;
+}
+
 let shared = null; // { worker, users }
 
 /** One worker serves every open PDF. Starting one takes a third of a second, so fifteen files would wait for fifteen. */
@@ -78,7 +100,7 @@ export async function openForViewing(bytes, password) {
   returnWorkerOnDestroy(task, mine);
   try {
     const doc = await task.promise;
-    const allowed = await doc.getPermissions();
+    const [allowed] = await Promise.all([doc.getPermissions(), measure(doc)]);
     const { MODIFY_CONTENTS, ASSEMBLE } = lib.PermissionFlag;
     const restricted = allowed !== null && !(allowed.has(MODIFY_CONTENTS) && allowed.has(ASSEMBLE));
     return { doc, restricted };

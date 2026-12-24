@@ -73,6 +73,7 @@ test('a turned sheet never covers its neighbours or sticks out of the mat, whate
   // A4, a wide slide, a till receipt, a banner, a phone screenshot
   for (const size of [[595, 842], [960, 540], [226, 1100], [900, 300], [390, 844], [595, 842]]) doc.addPage(size);
   await open(page, Buffer.from(await doc.save()));
+  await page.locator('main li').last().scrollIntoViewIfNeeded(); // it is drawn once it comes near
   await expect(page.locator('main li img')).toHaveCount(6);
   await right(page).click();
   await expectNoSidewaysScroll(page);
@@ -125,4 +126,15 @@ test('in a long file the pages further down are ready once you get there', async
   await expect(list.last().locator('img')).toBeVisible();
   expect(Math.abs((await list.last().boundingBox()).height - tall)).toBeLessThan(2); // or the page would jump while scrolling
   expect((await saved(page)).flatMap((angle, i) => (angle ? [[i + 1, angle]] : []))).toEqual([[160, 90]]);
+});
+
+// Otherwise the sheets move while pictures arrive, and a press lands on another page than the one aimed at.
+test('a sheet has the shape of its page before its picture is there', async ({ page }) => {
+  const doc = await PDFDocument.create();
+  for (let i = 1; i <= 90; i++) doc.addPage(i === 90 ? [300, 300] : [600, 300]);
+  await open(page, Buffer.from(await doc.save()), 'slides.pdf');
+  const sheet = page.getByRole('list', { name: 'Pages' }).getByRole('listitem').last().locator('.sheet');
+  await expect(sheet.locator('img')).toHaveCount(0);
+  const { width, height } = await sheet.boundingBox();
+  expect(width / height).toBeCloseTo(1, 1);
 });
