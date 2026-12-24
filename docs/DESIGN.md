@@ -44,6 +44,8 @@ A finished file offers "Make changes", a fresh start and the other tools. The Ba
 
 The main button changes in place: "Merge" becomes "Cancel", then "Merge others". A second press that comes too fast for a person to have read the new words does nothing (`useSinglePress`).
 
+Until a file is chosen, a guide lies below each tool: three steps on the left, three questions on the right, ruled like the end of the home page, and both ending at about the same height. It goes away once there is work on the mat.
+
 Work that would be hard to do again, such as placed signatures, is never dropped without a question (`useLeaveGuard`, `LeaveDialog`). Files that only need choosing again do not need one.
 
 ## Motion

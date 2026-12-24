@@ -34,7 +34,7 @@ export default defineConfig([
     rules: { 'jsx/mark': 'error' },
   },
   {
-    files: ['*.config.js', 'tests/**/*.js'],
+    files: ['*.config.js', 'scripts/**/*.js', 'tests/**/*.js'],
     extends: [js.configs.recommended],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
   },

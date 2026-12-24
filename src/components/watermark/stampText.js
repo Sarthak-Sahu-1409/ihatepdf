@@ -3,8 +3,8 @@ const PLAIN = /^[\x20-\x7e\xa1-\xff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2
 const DEVICE = 'Helvetica, Arial, sans-serif';
 
 // Phones have neither Helvetica nor Arial, so bring a font of the same widths. The browser fetches it only if it must.
-const face = new FontFace('Stamp', 'local("Arial Bold"), local("Arial-BoldMT"), url("/pdfjs/standard_fonts/LiberationSans-Bold.ttf")', { weight: '700' });
-document.fonts.add(face);
+const face = import.meta.env.SSR ? null : new FontFace('Stamp', 'local("Arial Bold"), local("Arial-BoldMT"), url("/pdfjs/standard_fonts/LiberationSans-Bold.ttf")', { weight: '700' });
+if (face) document.fonts.add(face);
 
 /** Resolves once text can be measured. A failure only means the next font in the list is used. */
 export const stampFontReady = () => face.load().catch(() => {});

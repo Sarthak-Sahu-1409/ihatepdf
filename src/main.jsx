@@ -1,18 +1,17 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import '@fontsource-variable/archivo/wdth.css';
 import './styles/app.css';
-import App from './App.jsx';
+import { routes } from './routes';
 
-// A file dropped beside the target would otherwise replace the whole app with that file.
-for (const type of ['dragover', 'drop']) {
-  window.addEventListener(type, (e) => {
-    if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
-  });
-}
-
-createRoot(document.getElementById('root')).render(
+const root = document.getElementById('root');
+const app = (
   <StrictMode>
-    <App />
-  </StrictMode>,
+    <RouterProvider router={createBrowserRouter(routes)} />
+  </StrictMode>
 );
+
+// In the finished site the page is there already, made by scripts/pages.js. React then only brings it to life.
+if (root.firstElementChild) hydrateRoot(root, app);
+else createRoot(root).render(app);

@@ -150,7 +150,7 @@ test('of several PDFs dropped on a tool that takes one, the first is opened and 
 test('names Windows cannot unpack are cleaned up inside the ZIP', async ({ page }) => {
   await page.goto('/split');
   await choose(page, pdfFile('AC:DC tour?.pdf', await makePdf({ pages: 3 })));
-  await page.getByText('Every page on its own').click();
+  await page.getByLabel('Every page on its own').check();
   await mainButton(page).click();
   const { bytes } = await download(page);
   expect(Object.keys(unzipSync(bytes)).join()).not.toMatch(/[<>:"/\\|?*]/);

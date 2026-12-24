@@ -10,9 +10,11 @@ export function handOff(files, path) {
 }
 
 // Going Back before that page has loaded calls it off. Otherwise the files would turn up in the next tool that opens.
-window.addEventListener('popstate', () => {
-  pending = null;
-});
+if (!import.meta.env.SSR) {
+  window.addEventListener('popstate', () => {
+    pending = null;
+  });
+}
 
 /** Returns the files waiting for this page once, then forgets them. */
 export function takeHandOff() {

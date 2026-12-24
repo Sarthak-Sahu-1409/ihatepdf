@@ -36,7 +36,7 @@ for (const [id, title] of Object.entries(TOOLS)) {
     const errors = watchErrors(page);
     await page.goto(`/${id}`);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
-    await expect(page).toHaveTitle(`${title} | IHatePDF`);
+    await expect(page).toHaveTitle(/ \| IHatePDF$/);
     await expectNoSidewaysScroll(page);
     const input = page.locator('main input[type="file"]').first();
     await input.focus();

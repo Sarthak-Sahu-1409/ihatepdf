@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { FilePlus2 } from 'lucide-react';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { ACCEPT } from '../../lib/files';
@@ -6,20 +6,28 @@ import { ACCEPT } from '../../lib/files';
 /** A button-shaped file picker. The input itself takes focus, so it works from the keyboard. */
 export function FilePicker({ takes = 'pdf', many = false, onFiles, className = 'btn btn-plain', children, ...rest }) {
   const id = useId();
+  const input = useRef(null);
+  const take = () => {
+    const files = Array.from(input.current.files ?? []);
+    input.current.value = ''; // so choosing the same file again still counts
+    if (files.length) onFiles(files);
+  };
+
+  // The page is there before the app has loaded, and this button works from the start. So files may be waiting already.
+  const takeWaiting = useRef(take);
+  useEffect(() => takeWaiting.current(), []);
+
   return (
     <span className="relative inline-flex">
       <input
         {...rest}
+        ref={input}
         id={id}
         type="file"
         accept={ACCEPT[takes].attr}
         multiple={many}
         className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          e.target.value = ''; // so choosing the same file again still counts
-          if (files.length) onFiles(files);
-        }}
+        onChange={take}
       />
       <label
         htmlFor={id}
