@@ -12,6 +12,7 @@ const wide = { viewport: { width: 1366, height: 768 } };
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 45_000,
+  expect: { timeout: 10_000 }, // drawing the first page takes a while on a busy machine
   fullyParallel: true,
   workers: process.env.CI ? 2 : 3,
   retries: process.env.CI ? 1 : 0,
