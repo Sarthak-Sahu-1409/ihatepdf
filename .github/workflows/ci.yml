@@ -94,10 +94,12 @@ jobs:
       - run: docker run --detach --publish 8080:80 ihatepdf
       - name: The pages and the decoders are served
         run: |
-          for path in / /sign /version.txt /pdfjs/wasm/openjpeg.wasm; do
+          for path in / /sign /version.txt /sitemap.xml /robots.txt /pdfjs/wasm/openjpeg.wasm; do
             curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors --output /dev/null "http://localhost:8080$path"
             echo "$path is there"
           done
+      - name: A page that does not exist says so
+        run: '[ "$(curl --silent --output /dev/null --write-out "%{http_code}" http://localhost:8080/nothing-here)" = 404 ]'
 
   # The one check that a merge into main has to wait for.
   check:

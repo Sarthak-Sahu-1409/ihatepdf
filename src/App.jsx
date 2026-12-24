@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { createBrowserRouter, Link, Route, RouterProvider, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { KeptResult, TopBar } from './components/kit';
 import { UpdatePrompt } from './components/UpdatePrompt';
+import { usePageHead } from './hooks/usePageHead';
 import Home from './pages/Home';
 import { keptResult } from './lib/keptResults';
 import { TOOLS } from './lib/tools';
@@ -58,9 +59,7 @@ function Loading() {
 }
 
 function NotFound() {
-  useEffect(() => {
-    document.title = 'Page not found | IHatePDF';
-  }, []);
+  usePageHead('404');
   return (
     <main id="main" className="mat grid min-h-[calc(100dvh-57px)] place-items-center p-6">
       <div className="sheet drop-sheet max-w-[340px]">
@@ -74,7 +73,15 @@ function NotFound() {
   );
 }
 
-function Shell() {
+/** From here on the app looks after dropped files. Until then the script in index.html does. */
+function Awake() {
+  useEffect(() => {
+    delete document.documentElement.dataset.asleep;
+  }, []);
+  return null;
+}
+
+export function Shell() {
   return (
     <>
       <ScrollToPlace />
@@ -88,6 +95,7 @@ function Shell() {
           ))}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        <Awake />
       </Suspense>
       <UpdatePrompt />
     </>
@@ -95,7 +103,7 @@ function Shell() {
 }
 
 /** Shown when the app itself breaks, or when a part of it could not be loaded. */
-function Broken() {
+export function Broken() {
   return (
     <main id="main" className="mat grid min-h-dvh place-items-center p-6">
       <div className="sheet drop-sheet max-w-[340px]">
@@ -107,11 +115,4 @@ function Broken() {
       </div>
     </main>
   );
-}
-
-// One route for everything: <Routes> above picks the page. This kind of router can hold a move back until someone has been asked.
-const router = createBrowserRouter([{ path: '*', element: <Shell />, errorElement: <Broken /> }]);
-
-export default function App() {
-  return <RouterProvider router={router} />;
 }

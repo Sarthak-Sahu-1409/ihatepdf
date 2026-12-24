@@ -43,7 +43,7 @@ jobs:
           echo "::error::Online is '$online', not ${{ github.event.deployment.sha }}"
           exit 1
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npx playwright test shell --project=desktop --project=firefox --project=safari
+      - run: npx playwright test shell search --project=desktop --project=firefox --project=safari
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

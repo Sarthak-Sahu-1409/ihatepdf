@@ -4,6 +4,7 @@ import { ArrowUp } from 'lucide-react';
 import { FilePicker, Notice } from '../components/kit';
 import { useFileDrop } from '../hooks/useFileDrop';
 import { useKeptFocus } from '../hooks/useKeptFocus';
+import { usePageHead } from '../hooks/usePageHead';
 import { PickJob } from '../components/home/PickJob';
 import { ToolSheet } from '../components/home/ToolSheet';
 import { chosenFile, keepChosen } from '../lib/chosen';
@@ -84,9 +85,7 @@ export default function Home() {
   const root = useRef(null);
   const keptFocus = useKeptFocus(root);
 
-  useEffect(() => {
-    document.title = 'IHatePDF: PDF tools that never upload your files';
-  }, []);
+  usePageHead('/');
 
   const take = (files) => {
     const pdfs = files.filter(isPdf);
@@ -127,7 +126,7 @@ export default function Home() {
                         Close the tab.
                       </h1>
                       <p className="m-0 mt-6 max-w-[46ch] text-[18px] leading-7 text-mat-text">
-                        Eight tools that merge, split, shrink, turn, sign, stamp and convert. Your files are never uploaded, because there is nowhere to upload them to.
+                        Eight free PDF tools: merge, split, compress, rotate, sign, watermark and convert. Your files are never uploaded, because there is nowhere to upload them to.
                       </p>
                     </>
                   )}
@@ -199,7 +198,8 @@ export default function Home() {
       </main>
 
       <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-t border-[#c3cac6] px-5 py-3 text-ink-2 sm:px-12">
-        <p className="m-0">© {new Date().getFullYear()} IHatePDF. Made by Sarthak, who also hates PDFs.</p>
+        {/* The year the page was built may not be the year it is read. */}
+        <p className="m-0" suppressHydrationWarning>© {new Date().getFullYear()} IHatePDF. Made by Sarthak, who also hates PDFs.</p>
         <button type="button" className="btn btn-plain" onClick={() => window.scrollTo({ top: 0 })}>
           <ArrowUp size={18} strokeWidth={1.75} aria-hidden="true" />
           Back to the tools

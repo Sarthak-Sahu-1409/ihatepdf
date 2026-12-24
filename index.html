@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>IHatePDF: PDF tools that never upload your files</title>
-    <meta name="description" content="Merge, split, compress, rotate, sign, watermark and convert PDFs on your own device. Nothing is uploaded, and it works offline." />
+    <!-- The build puts the title and description of each page here, see src/lib/site.js. -->
+    <title>IHatePDF</title>
+    <meta name="description" content="" />
     <meta name="theme-color" content="#1f5a4b" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -12,6 +13,27 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // For the moment before the app has loaded, while the page itself is there already.
+      {
+        const page = document.documentElement;
+        const root = document.getElementById('root');
+        // Offline, an unknown address gets the home page. Take that away, so the app can say what is wrong.
+        const made = root.dataset.path;
+        if (made && made !== '*' && made !== location.pathname) root.replaceChildren();
+
+        // A file dropped beside the target would otherwise replace the whole app with that file.
+        // One that is dropped before the app is awake waits in the file picker.
+        for (const type of ['dragover', 'drop']) {
+          window.addEventListener(type, (e) => {
+            if (!e.dataTransfer?.types?.includes('Files')) return;
+            e.preventDefault();
+            const picker = document.querySelector('main input[type="file"]');
+            if (type === 'drop' && 'asleep' in page.dataset && picker) picker.files = e.dataTransfer.files;
+          });
+        }
+      }
+    </script>
     <noscript>IHatePDF does all its work in your browser, so it needs JavaScript.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>

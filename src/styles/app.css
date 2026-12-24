@@ -561,6 +561,58 @@
     background: var(--color-paper);
   }
 
+  /* How the tool works, below it, in two columns that are ruled like a form. The home page ends the same way. */
+  .tool-guide {
+    display: grid;
+    gap: 40px 64px;
+    padding: 40px 16px;
+  }
+
+  .tool-guide h2 {
+    margin: 0 0 20px;
+    font-size: clamp(24px, 2.3vw, 32px);
+    line-height: 1.15;
+  }
+
+  .tool-guide h3 {
+    margin: 0;
+    font-size: 15px;
+    font-stretch: 100%;
+    font-weight: 500;
+    line-height: 22px;
+    text-wrap: wrap;
+  }
+
+  .tool-guide p {
+    margin: 0;
+    max-width: 64ch;
+    color: var(--color-ink-2);
+  }
+
+  .ruled {
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid #c3cac6;
+    list-style: none;
+  }
+
+  .ruled > li {
+    padding: 12px 0;
+    border-top: 1px solid #c3cac6;
+  }
+
+  @media (min-width: 640px) {
+    .tool-guide {
+      padding: 48px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .tool-guide {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   /* What takes the focus must not end up behind the pinned buttons. A result has two rows of them. */
   @media (max-width: 899px) {
     html:has(.tool-action) {

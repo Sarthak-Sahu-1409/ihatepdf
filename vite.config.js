@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { pages } from './scripts/pages.js';
 
 /**
  * pdf.js needs these at run time: character maps for Chinese, Japanese and Korean text, stand-ins for fonts a PDF
@@ -48,6 +49,7 @@ export default defineConfig({
     tailwindcss(),
     pdfjsAssets(),
     versionFile(),
+    pages(),
     VitePWA({
       // 'prompt': a new version waits until the person agrees, so a deploy never reloads the page mid-task.
       registerType: 'prompt',
@@ -55,7 +57,11 @@ export default defineConfig({
       workbox: {
         // Everything any tool may need, because the landing page tells people to switch their Wi-Fi off and try.
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,wasm}', 'pdfjs/{standard_fonts,cmaps}/*'],
-        globIgnores: ['pdfjs/wasm/*.js', '**/LICENSE*'],
+        globIgnores: ['pdfjs/wasm/*.js', '**/LICENSE*', '404.html', 'share.png'],
+        // Kept under the address people visit: merge.html is /merge.
+        manifestTransforms: [(entries) => ({ manifest: entries.map((entry) => ({ ...entry, url: entry.url === 'index.html' ? '/' : entry.url.replace(/^([\w-]+)\.html$/, '$1') })) })],
+        navigateFallback: '/',
+        navigateFallbackDenylist: [/\.\w+$/], // robots.txt and the like are files, not pages
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
       manifest: {

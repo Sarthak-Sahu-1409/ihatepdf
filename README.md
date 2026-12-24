@@ -52,6 +52,7 @@ What makes the difference:
 - **The browser decodes the photos**, which is much faster than doing it in JavaScript. Photos with a colour profile keep their right colours.
 - **Large pictures take turns.** Those worked on together stay under 50 megapixels, and a larger one is handled alone.
 - **Pages are drawn when you scroll to them.** A PDF with 5,000 pages opens in about a second.
+- **Every page arrives finished**, so there is something to see and use before the app has loaded.
 - **The home page needs 130 KB of code**, compressed. The rest loads in the background and is kept for offline use.
 
 There is no size limit in the app, only the memory of your device.
@@ -102,9 +103,17 @@ src/
   engine/       all PDF work. Runs in workers and knows nothing about React
   hooks/        opening a PDF, running the engine, dropping files
   lib/          tool list, messages, file helpers
+scripts/        pages.js makes the HTML of every page during the build
 tests/          engine tests and browser tests
 docs/DESIGN.md  how the interface should look, read and behave
 ```
+
+## Found by search engines
+
+The build makes one HTML file per page, with its own title, description, preview picture and guide, so search engines and link previews can read it without running the app. It also writes `sitemap.xml`, `robots.txt` and a real 404 page.
+
+- Titles and descriptions: `src/lib/site.js`. The address of the site is there too, so a new domain is one line.
+- The guide under each tool: `src/lib/guides.js`.
 
 ## From pull request to live site
 
